@@ -39,9 +39,12 @@ Extension/
 
 ### Otomatis via GitHub Actions (Direkomendasikan)
 Setiap kali ada `git push` ke branch `main`:
-1. Buka tab **Actions** di repository GitHub ini.
-2. Pilih run **Build Extension APKs** terbaru.
-3. Unduh hasil APK dari bagian **Artifacts** (`extension-apks`).
+1. GitHub Actions membangun semua APK, membuat `index.json` / `index.min.json`, lalu mempublikasikannya otomatis ke branch **`repo`**.
+2. URL manifest repository untuk ditambahkan di aplikasi Aniyomi/Mihon fork:
+   ```text
+   https://raw.githubusercontent.com/Cukurikik/Extension/repo/index.min.json
+   ```
+3. Hasil APK juga bisa diunduh manual dari tab **Actions** → **Build & Publish Extension APKs** → **Artifacts** (`extension-apks`).
 
 ### Lokal (Jika ingin build di komputer)
 Pastikan sudah terpasang **JDK 17**, **Android SDK (API 34)**, dan **Gradle 8.7+**:
