@@ -30,7 +30,7 @@ class RebahinLK21 : AnimeHttpSource() {
         GET("$baseUrl/wp-json/wp/v2/posts?per_page=20&page=$page&_embed=1", headers)
 
     override fun popularAnimeParse(response: Response): AnimesPage {
-        val body = response.body.string()
+        val body = response.body?.string().orEmpty()
         val array = json.parseToJsonElement(body).jsonArray
         val list = array.mapNotNull { elem ->
             val obj = elem.jsonObject

@@ -72,7 +72,7 @@ class Muvipro : ParsedAnimeHttpSource() {
     override fun episodeListSelector() = "div.gmr-listseries a"
 
     override fun episodeListParse(response: Response): List<SEpisode> {
-        val doc = response.use { org.jsoup.Jsoup.parse(it.body.string(), it.request.url.toString()) }
+        val doc = response.use { org.jsoup.Jsoup.parse(it.body?.string().orEmpty(), it.request.url.toString()) }
         val items = doc.select(episodeListSelector())
         if (items.isEmpty()) {
             val url = response.request.url.toString()

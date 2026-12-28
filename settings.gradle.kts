@@ -18,3 +18,5 @@ rootProject.name = "Cukurikik-Extension"
 
 include(":src:id:rebahinlk21")
 include(":src:id:muvipro")
+include(":src:id:kebioskop")
+include(":src:id:drakor")
