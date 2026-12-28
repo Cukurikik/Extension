@@ -3,8 +3,7 @@ apply plugin: 'kotlin-android'
 apply plugin: 'kotlinx-serialization'
 
 base {
-    def langPart = pkgNameSuffix.tokenize('.')[0]
-    archivesName.set("aniyomi-${langPart}.${extClass.toLowerCase()}-v1.4.${extVersionCode}")
+    archivesName.set("aniyomi-${pkgNameSuffix}-v1.4.${extVersionCode}")
 }
 
 android {
@@ -25,8 +24,23 @@ android {
         ]
     }
 
+    def releaseStorePath = System.getenv("KEYSTORE_FILE")
+    def releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("KEY_PASSWORD")
+    def hasReleaseSigning = releaseStorePath && file(releaseStorePath).exists() &&
+        releaseStorePassword && releaseKeyAlias && releaseKeyPassword
     def aiStudioKeystore = file("${rootDir}/debug.keystore")
+
     signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
         if (aiStudioKeystore.exists()) {
             debugConfig {
                 storeFile aiStudioKeystore
@@ -38,13 +52,13 @@ android {
     }
 
     buildTypes {
-        def activeSigning = aiStudioKeystore.exists() ? signingConfigs.debugConfig : signingConfigs.debug
+        def fallbackDebugSigning = aiStudioKeystore.exists() ? signingConfigs.debugConfig : signingConfigs.debug
         debug {
-            signingConfig activeSigning
+            signingConfig fallbackDebugSigning
         }
         release {
             minifyEnabled false
-            signingConfig activeSigning
+            signingConfig hasReleaseSigning ? signingConfigs.release : fallbackDebugSigning
         }
     }
 
@@ -71,7 +85,9 @@ android {
 }
 
 dependencies {
+    implementation project(":lib")
     compileOnly "com.github.aniyomiorg:extensions-lib:14"
+    compileOnly "uy.kohesive.injekt:injekt-core:1.16.1"
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
     compileOnly "org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3"
     compileOnly "org.jsoup:jsoup:1.17.2"

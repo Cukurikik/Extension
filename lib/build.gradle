@@ -1,0 +1,46 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'kotlinx-serialization'
+
+android {
+    namespace "eu.kanade.tachiyomi.animeextension.lib"
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 23
+        consumerProguardFiles "consumer-rules.pro"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    compileOnly "com.github.aniyomiorg:extensions-lib:14"
+    compileOnly "uy.kohesive.injekt:injekt-core:1.16.1"
+    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3"
+    compileOnly "org.jsoup:jsoup:1.17.2"
+    compileOnly "com.squareup.okhttp3:okhttp:4.12.0"
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3"
+    testImplementation "org.jsoup:jsoup:1.17.2"
+    testImplementation "com.squareup.okhttp3:okhttp:4.12.0"
+    testImplementation "com.squareup.okhttp3:mockwebserver:4.12.0"
+}

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build & Publish Aniyomi/Mihon APKs
+    name: Build & Publish Aniyomi Extension APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -25,40 +25,96 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle
+      - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
 
-      - name: Build release APKs
-        run: gradle assembleRelease --stacktrace
+      - name: Decode release keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Release keystore decoded successfully."
+          else
+            echo "::warning::Release signing secrets not set; falling back to local debug signing. Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for persistent APK signatures."
+          fi
+
+      - name: Run unit tests & build release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :lib:testDebugUnitTest assembleRelease --stacktrace
 
       - name: Collect APKs and generate index.json / index.min.json
         run: |
           mkdir -p repo-out/apk
-          find . -path "*/build/outputs/apk/release/*.apk" -exec cp {} repo-out/apk/ \;
+          find src -path "*/build/outputs/apk/release/*.apk" -exec cp {} repo-out/apk/ \;
           ls -lh repo-out/apk/
 
           python3 - <<'EOF'
-          import os, re, json, glob
+          import os, re, json, glob, hashlib
+
+          def generate_source_id(name: str, lang: str, version_id: int = 1) -> str:
+              seed = f"{name.lower()}/{lang}/{version_id}".encode("utf-8")
+              digest = hashlib.md5(seed).digest()
+              source_id = int.from_bytes(digest[:8], "big") & 0x7FFFFFFFFFFFFFFF
+              return str(source_id)
+
+          def find_base_url(mod_dir: str) -> str:
+              for kt in sorted(glob.glob(f"{mod_dir}/src/**/*.kt", recursive=True)):
+                  src = open(kt, encoding="utf-8").read()
+                  for pattern in (
+                      r'const\s+val\s+DEFAULT_BASE_URL\s*=\s*"([^"]+)"',
+                      r'override\s+val\s+baseUrl\s*=\s*"([^"]+)"',
+                      r'override\s+val\s+defaultBaseUrl\s*=\s*"([^"]+)"',
+                  ):
+                      m = re.search(pattern, src)
+                      if m:
+                          return m.group(1).strip()
+              return ""
+
+          def find_version_id(mod_dir: str) -> int:
+              for kt in sorted(glob.glob(f"{mod_dir}/src/**/*.kt", recursive=True)):
+                  src = open(kt, encoding="utf-8").read()
+                  m = re.search(r'override\s+val\s+versionId\s*=\s*(\d+)', src)
+                  if m:
+                      return int(m.group(1))
+              return 1
 
           entries = []
           for bg in sorted(glob.glob("src/*/*/build.gradle")):
               parts = bg.replace("\\", "/").split("/")
               lang, mod = parts[1], parts[2]
+              mod_dir = os.path.dirname(bg)
               txt = open(bg, encoding="utf-8").read()
+
               def grab(key, default=""):
                   m = re.search(rf"{key}\s*=\s*['\"]?([^'\"\r\n]+)['\"]?", txt)
                   return m.group(1).strip() if m else default
 
               ext_name = grab("extName", mod)
-              ext_class = grab("extClass", mod)
               pkg_suffix = grab("pkgNameSuffix", f"{lang}.{mod}")
               code = int(grab("extVersionCode", "1"))
               nsfw = 1 if grab("isNsfw", "false").lower() == "true" else 0
-              apk_pattern = f"repo-out/apk/aniyomi-{lang}.{ext_class.lower()}-v1.4.{code}*.apk"
-              matches = glob.glob(apk_pattern)
-              apk_name = os.path.basename(matches[0]) if matches else f"aniyomi-{lang}.{ext_class.lower()}-v1.4.{code}-release.apk"
+              base_url = find_base_url(mod_dir)
+              version_id = find_version_id(mod_dir)
+              source_id = generate_source_id(ext_name, lang, version_id)
+
+              if not base_url:
+                  raise SystemExit(f"ERROR: Could not extract baseUrl for {mod_dir}")
+
+              apk_pattern = f"repo-out/apk/aniyomi-{pkg_suffix}-v1.4.{code}*.apk"
+              matches = sorted(glob.glob(apk_pattern))
+              if not matches:
+                  raise SystemExit(f"ERROR: APK matching {apk_pattern} not found")
+              apk_name = os.path.basename(matches[0])
 
               entries.append({
                   "name": f"Aniyomi: {ext_name}",
@@ -72,8 +128,8 @@ jobs:
                       {
                           "name": ext_name,
                           "lang": lang,
-                          "id": f"{lang}.{mod}",
-                          "baseUrl": ""
+                          "id": source_id,
+                          "baseUrl": base_url
                       }
                   ]
               })
@@ -82,7 +138,7 @@ jobs:
               json.dump(entries, f, indent=2, ensure_ascii=False)
           with open("repo-out/index.min.json", "w", encoding="utf-8") as f:
               json.dump(entries, f, separators=(",", ":"), ensure_ascii=False)
-          print(f"Generated index for {len(entries)} extensions")
+          print(f"Generated index for {len(entries)} Aniyomi extensions")
           EOF
 
       - name: Upload APK artifacts

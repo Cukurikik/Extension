@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Cukurikik-Extension"
 
+include(":lib")
 include(":src:id:rebahinlk21")
 include(":src:id:muvipro")
 include(":src:id:kebioskop")
