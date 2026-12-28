@@ -2,7 +2,7 @@ ext {
     extName = 'Muvipro Film'
     pkgNameSuffix = 'id.muvipro'
     extClass = 'Muvipro'
-    extVersionCode = 2
+    extVersionCode = 3
     isNsfw = false
 }
 

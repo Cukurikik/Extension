@@ -2,7 +2,7 @@ ext {
     extName = '9anime'
     pkgNameSuffix = 'en.nineanime'
     extClass = 'NineAnime'
-    extVersionCode = 2
+    extVersionCode = 3
     isNsfw = false
 }
 

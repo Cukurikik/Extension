@@ -113,6 +113,10 @@ jobs:
               app = root.find("application")
               if app is None:
                   raise SystemExit(f"ERROR: <application> missing in {manifest_path}")
+              if not app.attrib.get(f"{ANDROID_NS}icon"):
+                  raise SystemExit(f"ERROR: android:icon missing in {manifest_path}")
+              if not app.attrib.get(f"{ANDROID_NS}roundIcon"):
+                  raise SystemExit(f"ERROR: android:roundIcon missing in {manifest_path}")
               meta = {
                   el.attrib.get(f"{ANDROID_NS}name"): el.attrib.get(f"{ANDROID_NS}value")
                   for el in app.findall("meta-data")
@@ -141,7 +145,8 @@ jobs:
               ext_class = grab("extClass", mod)
               pkg_suffix = grab("pkgNameSuffix", f"{lang}.{mod}")
               code = int(grab("extVersionCode", "1"))
-              version = f"1.4.{code}"
+              lib_version = "14"
+              version = f"{lib_version}.{code}"
               nsfw = 1 if grab("isNsfw", "false").lower() == "true" else 0
               expected_pkg = f"eu.kanade.tachiyomi.animeextension.{pkg_suffix}"
               base_url = find_base_url(mod_dir)
@@ -194,6 +199,28 @@ jobs:
           assert len(full_data) == len(build_files), "ERROR: Entry count mismatch"
           print(f"Verified manifests, APKs, and indexes for all {len(entries)} Aniyomi extensions.")
           EOF
+
+      - name: Verify APK signatures (v1/v2/v3) and alignment
+        run: |
+          BT_DIR=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BT_DIR" ] && [ -x "$BT_DIR/apksigner" ] && [ -x "$BT_DIR/zipalign" ]; then
+            for apk in repo-out/apk/*.apk; do
+              echo "Checking $apk"
+              "$BT_DIR/zipalign" -c -v 4 "$apk" > /dev/null
+              OUT=$("$BT_DIR/apksigner" verify --verbose "$apk")
+              echo "$OUT" | grep -E "Verified using v[123] scheme|WARNING"
+              echo "$OUT" | grep -q "Verified using v1 scheme (JAR signing): true"
+              echo "$OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+              echo "$OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
+              UNEXPECTED_WARNS=$(echo "$OUT" | grep "WARNING: META-INF/" | grep -v "META-INF/com/android/build/gradle/app-metadata.properties" || true)
+              if [ -n "$UNEXPECTED_WARNS" ]; then
+                echo "::error::Unexpected unsigned META-INF entry found in $apk: $UNEXPECTED_WARNS"
+                exit 1
+              fi
+            done
+          else
+            echo "::warning::Android build-tools not found; skipping apksigner/zipalign verification."
+          fi
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

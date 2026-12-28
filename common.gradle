@@ -2,8 +2,10 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 apply plugin: 'kotlinx-serialization'
 
+def extLibVersion = 14
+
 base {
-    archivesName.set("aniyomi-${pkgNameSuffix}-v1.4.${extVersionCode}")
+    archivesName.set("aniyomi-${pkgNameSuffix}-v${extLibVersion}.${extVersionCode}")
 }
 
 android {
@@ -15,13 +17,31 @@ android {
         minSdk 23
         targetSdk 34
         versionCode extVersionCode
-        versionName "1.4.${extVersionCode}"
+        versionName "${extLibVersion}.${extVersionCode}"
 
         manifestPlaceholders = [
             appName : "Aniyomi: ${extName}",
             extClass: ".${extClass}",
             nsfw    : isNsfw ? "1" : "0",
         ]
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                'META-INF/com/android/build/gradle/**',
+                'META-INF/version-control-info.textproto',
+                'kotlin-tooling-metadata.json',
+                'META-INF/*.version',
+                'META-INF/AL2.0',
+                'META-INF/LGPL2.1',
+            ]
+        }
     }
 
     def releaseStorePath = System.getenv("KEYSTORE_FILE")
@@ -33,12 +53,22 @@ android {
     def aiStudioKeystore = file("${rootDir}/debug.keystore")
 
     signingConfigs {
+        debug {
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing false
+        }
         if (hasReleaseSigning) {
             release {
                 storeFile file(releaseStorePath)
                 storePassword releaseStorePassword
                 keyAlias releaseKeyAlias
                 keyPassword releaseKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+                enableV4Signing false
             }
         }
         if (aiStudioKeystore.exists()) {
@@ -47,6 +77,10 @@ android {
                 storePassword "android"
                 keyAlias "androiddebugkey"
                 keyPassword "android"
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+                enableV4Signing false
             }
         }
     }
@@ -58,6 +92,9 @@ android {
         }
         release {
             minifyEnabled false
+            vcsInfo {
+                include false
+            }
             signingConfig hasReleaseSigning ? signingConfigs.release : fallbackDebugSigning
         }
     }

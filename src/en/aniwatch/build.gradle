@@ -2,7 +2,7 @@ ext {
     extName = 'AniWatch'
     pkgNameSuffix = 'en.aniwatch'
     extClass = 'AniWatch'
-    extVersionCode = 2
+    extVersionCode = 3
     isNsfw = false
 }
 

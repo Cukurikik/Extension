@@ -6,14 +6,14 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** khusus untuk **Ani
 
 | Module | Nama | Bahasa | Base URL Default | Versi & Fitur Produksi |
 |---|---|---|---|---|
-| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | `v1.4.2`: WP REST filter + sort filter + mirror kustom + rate limit/retry/Cloudflare + diagnostik host |
-| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | `v1.4.2`: AJAX tab `idmuvi-core` + 5 preset mirror + mirror kustom + filter genre/urutan |
-| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | `v1.4.2`: Multi-server `data-embed` + filter genre/urutan + mirror kustom + diagnostik host |
-| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | `v1.4.2`: Selektor fallback + filter urutan + episode fallback + mirror kustom + diagnostik host |
-| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | `v1.4.2`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
-| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | `v1.4.2`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
-| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | `v1.4.2`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
-| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | `v1.4.2`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
+| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | `v14.3`: WP REST filter + sort filter + mirror kustom + rate limit/retry/Cloudflare + diagnostik host |
+| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | `v14.3`: AJAX tab `idmuvi-core` + 5 preset mirror + mirror kustom + filter genre/urutan |
+| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | `v14.3`: Multi-server `data-embed` + filter genre/urutan + mirror kustom + diagnostik host |
+| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | `v14.3`: Selektor fallback + filter urutan + episode fallback + mirror kustom + diagnostik host |
+| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | `v14.3`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
+| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | `v14.3`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
+| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | `v14.3`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
+| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | `v14.3`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
 
 > **Catatan:** Seluruh ekstensi kini dilengkapi `network.client` (dengan dukungan Cloudflare bawaan), `rateLimit(3 req/detik)`, timeout, retry otomatis (`429/502/503/504`), deteksi tantangan Cloudflare (pesan error mengarahkan ke WebView), dan **Custom Base URL (Mirror)** di pengaturan ekstensi Aniyomi. Pada branch `main`, CI **mewajibkan** secret keystore rilis dan memvalidasi otomatis manifest, APK, serta `index.json` sebelum publish.
 
@@ -71,7 +71,13 @@ Gunakan Gradle wrapper yang sudah tersedia:
 ./gradlew :lib:testDebugUnitTest assembleRelease
 ```
 
-Hasil APK berada di `src/<lang>/<module>/build/outputs/apk/release/aniyomi-<lang>.<module>-v1.4.<version>-release.apk`.
+Hasil APK berada di `src/<lang>/<module>/build/outputs/apk/release/aniyomi-<lang>.<module>-v14.<version>-release.apk`.
+
+## Pemecahan Masalah Pemasangan di Perangkat
+
+1. **Error konflik tanda tangan / `App not installed`:** Hapus pemasangan ekstensi versi lama terlebih dahulu (terutama yang pernah ditandatangani dengan keystore debug berbeda atau package lama seperti `id.yomi`, `id.aniwatch`, `id.nineanime`, `id.drakorid`), lalu pasang ulang APK rilis terbaru dari branch `repo`.
+2. **Versi ekstensi Aniyomi:** Seluruh APK memakai format `versionName = 14.<extVersionCode>` agar cocok dengan `extensions-lib:14` dan seluruh APK ditandatangani dengan skema v1, v2, dan v3 plus ikon peluncur (`@mipmap/ic_launcher` & `@mipmap/ic_launcher_round`).
+3. **Diblokir Google Play Protect / sumber tidak dikenal:** Pastikan izin pemasangan dari aplikasi Aniyomi/File Manager aktif, dan pada perangkat Android 14+ periksa peringatan Play Protect bila muncul.
 
 ## URL Manifest Repository Aniyomi
 
