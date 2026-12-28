@@ -32,20 +32,21 @@ class NontonAnimeID : BaseParsedAnimeSource() {
         StreamExtractorPipeline(client = client, baseHeaders = headers)
     }
 
-    override fun popularAnimeSelector() = "main a[href*='/anime/']:has(img), article a[href*='/anime/']:has(img)"
+    override fun popularAnimeSelector() = "a.trending-styled-card-wrapper[href*='/anime/'], a.anime-card[href*='/anime/']"
 
-    override fun fallbackAnimeSelectors() = listOf("a[href*='/anime/']:has(img)", "article:has(a[href] img)")
+    override fun fallbackAnimeSelectors() = listOf("a[href^='/anime/']:has(img[src])", "a[href*='nontonanime.id/anime/']:has(img[src])")
 
     override fun popularAnimeRequest(page: Int): Request =
-        GET("$baseUrl/anime?order=popular&page=$page", headers)
+        GET("$baseUrl/trending", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
         val link = if (element.tagName() == "a") element else element.selectFirst("a[href]") ?: return SAnime.create()
-        val img = element.selectFirst("img")
-        val rawTitle = link.attr("title")
-            .replaceFirst(Regex("^Detail\\s+", RegexOption.IGNORE_CASE), "")
-            .ifBlank { element.selectFirst(".trending-anime-title, h2, h3")?.text().orEmpty() }
-            .ifBlank { img?.attr("alt").orEmpty() }
+        val href = link.attr("href")
+        if (href.contains("\${")) return SAnime.create()
+        val img = element.selectFirst("img[src]")
+        val rawTitle = img?.attr("alt").orEmpty()
+            .ifBlank { link.attr("title").replaceFirst(Regex("^Detail\\s+", RegexOption.IGNORE_CASE), "") }
+            .ifBlank { element.selectFirst(".trending-anime-title, .anime-title, h2, h3")?.text().orEmpty() }
             .ifBlank { link.text().trim() }
         return SAnime.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
@@ -54,30 +55,29 @@ class NontonAnimeID : BaseParsedAnimeSource() {
         }
     }
 
-    override fun popularAnimeNextPageSelector() = "a[rel=next], a.next.page-numbers, li.page-item.active + li a"
+    override fun popularAnimeNextPageSelector(): String? = null
 
-    override fun latestUpdatesSelector() = popularAnimeSelector()
+    override fun latestUpdatesSelector() = "a.anime-card[href*='/anime/']"
 
     override fun latestUpdatesRequest(page: Int): Request =
-        GET("$baseUrl/anime?order=update&page=$page", headers)
+        GET("$baseUrl/", headers)
 
     override fun latestUpdatesFromElement(element: Element): SAnime = popularAnimeFromElement(element)
-    override fun latestUpdatesNextPageSelector() = popularAnimeNextPageSelector()
+    override fun latestUpdatesNextPageSelector(): String? = null
 
-    override fun searchAnimeSelector() = popularAnimeSelector()
+    override fun searchAnimeSelector() = "a.anime-card[href*='/anime/'], a.trending-styled-card-wrapper[href*='/anime/']"
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
         val cleanQuery = query.trim()
         val order = filters.filterIsInstance<OrderFilter>().firstOrNull()?.selectedValue()
-        val url = if (cleanQuery.isEmpty() && !order.isNullOrBlank()) {
-            "$baseUrl/anime".toHttpUrl().newBuilder()
-                .addQueryParameter("order", order)
-                .addQueryParameter("page", page.toString())
-                .build()
+        val url = if (cleanQuery.isEmpty() && order == "popular") {
+            "$baseUrl/trending".toHttpUrl().newBuilder().build()
+        } else if (cleanQuery.isEmpty() && order == "update") {
+            "$baseUrl/".toHttpUrl().newBuilder().build()
         } else {
             "$baseUrl/search".toHttpUrl().newBuilder()
                 .addQueryParameter("q", cleanQuery)
-                .addQueryParameter("page", page.toString())
+                .apply { if (page > 1) addQueryParameter("page", page.toString()) }
                 .build()
         }
         return GET(url, headers)
@@ -86,7 +86,7 @@ class NontonAnimeID : BaseParsedAnimeSource() {
     override fun getFilterList(): AnimeFilterList = AnimeFilterList(OrderFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
-    override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
+    override fun searchAnimeNextPageSelector() = "a[rel=next], a.next.page-numbers, li.page-item.active + li a"
 
     override fun animeDetailsParse(document: Document): SAnime {
         val meta = ExtensionUtils.parseOgDetails(document, ".anime-genre-tag, a[href*='genre']", document.location())

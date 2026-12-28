@@ -337,6 +337,12 @@ class StreamExtractorPipeline(
             return listOf(ExtractedStream(url, "Direct ($kind)", headers))
         }
 
+        val unwrapped = unwrapEncodedEmbedUrl(url)
+        if (unwrapped != null && unwrapped != url) {
+            val nested = extractFromUrl(unwrapped, referer, depth + 1, visited)
+            if (nested.isNotEmpty()) return nested
+        }
+
         val matchingHost = hostExtractors.firstOrNull { it.canHandle(url) }
         if (matchingHost != null) {
             val extracted = try {
@@ -401,5 +407,28 @@ class StreamExtractorPipeline(
             expanded.add(stream)
         }
         return MediaParser.sortStreams(expanded)
+    }
+
+    internal fun unwrapEncodedEmbedUrl(url: String): String? {
+        val path = url.substringBefore("?").substringBefore("#")
+        val marker = listOf("/stream/v2/", "/stream/embed/").firstOrNull { path.contains(it) } ?: return null
+        val token = path.substringAfter(marker).trim('/').substringBefore("/")
+        if (token.length < 16) return null
+        var current = JsUnpacker.decodeBase64(token)?.trim() ?: return null
+        if (current.contains("/stream/v2/")) {
+            val innerToken = current.substringAfter("/stream/v2/").substringBefore("?").trim('/')
+            JsUnpacker.decodeBase64(innerToken)?.trim()?.let { current = it }
+        }
+        if (current.startsWith("http://") || current.startsWith("https://")) {
+            return current
+        }
+        if (current.startsWith("{")) {
+            val uMatch = Regex(""""u"\s*:\s*"([^"]+)"""").find(current)
+            val unescaped = uMatch?.groupValues?.getOrNull(1)?.replace("\\/", "/")?.trim()
+            if (!unescaped.isNullOrBlank() && (unescaped.startsWith("http://") || unescaped.startsWith("https://"))) {
+                return unescaped
+            }
+        }
+        return null
     }
 }

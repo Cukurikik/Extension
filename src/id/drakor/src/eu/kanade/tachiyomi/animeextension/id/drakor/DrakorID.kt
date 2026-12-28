@@ -32,17 +32,17 @@ class DrakorID : BaseParsedAnimeSource() {
         StreamExtractorPipeline(client = client, baseHeaders = headers)
     }
 
-    override fun popularAnimeSelector() = "article.movie-list-card"
+    override fun popularAnimeSelector() = "article.trending-card, article.movie-list-card"
 
-    override fun fallbackAnimeSelectors() = listOf("article:has(a[href] img)", ".movie-list-card", ".card:has(a[href] img)")
+    override fun fallbackAnimeSelectors() = listOf("article:has(a[href] img)", ".trending-card", ".movie-list-card")
 
     override fun popularAnimeRequest(page: Int): Request =
-        GET("$baseUrl/page/$page/?sort=popular", headers)
+        GET("$baseUrl/trending.html", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
-        val link = element.selectFirst("a.movie-list-card__media, a[href]") ?: return SAnime.create()
+        val link = element.selectFirst("a.trending-card__media, a.movie-list-card__media, a[href]") ?: return SAnime.create()
         val img = element.selectFirst("img")
-        val rawTitle = element.selectFirst("h2, h3, .movie-list-card__title")?.text()?.trim()
+        val rawTitle = element.selectFirst("h2, h3, .trending-card__title, .movie-list-card__title")?.text()?.trim()
             .orEmpty()
             .ifBlank { link.attr("title") }
             .ifBlank { img?.attr("alt").orEmpty() }
@@ -54,32 +54,39 @@ class DrakorID : BaseParsedAnimeSource() {
         }
     }
 
-    override fun popularAnimeNextPageSelector() = "a.next.page-numbers, link[rel=next], a[rel=next]"
+    override fun popularAnimeNextPageSelector(): String? = null
 
-    override fun latestUpdatesSelector() = popularAnimeSelector()
+    override fun latestUpdatesSelector() = "article.movie-list-card"
 
     override fun latestUpdatesRequest(page: Int): Request =
-        GET("$baseUrl/page/$page/", headers)
+        GET("$baseUrl/list/$page", headers)
 
     override fun latestUpdatesFromElement(element: Element): SAnime = popularAnimeFromElement(element)
-    override fun latestUpdatesNextPageSelector() = popularAnimeNextPageSelector()
+    override fun latestUpdatesNextPageSelector() = "a.page-link:contains(Next), a[rel=next], a.next.page-numbers"
 
-    override fun searchAnimeSelector() = popularAnimeSelector()
+    override fun searchAnimeSelector() = "article.movie-list-card, article.trending-card"
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
         val sort = filters.filterIsInstance<SortFilter>().firstOrNull()?.selectedValue()
-        val url = "$baseUrl/cari.html".toHttpUrl().newBuilder()
-            .addQueryParameter("q", query.trim())
-            .addQueryParameter("page", page.toString())
-            .apply { if (!sort.isNullOrBlank()) addQueryParameter("sort", sort) }
-            .build()
+        val cleanQuery = query.trim()
+        val url = if (cleanQuery.isEmpty() && sort == "popular") {
+            "$baseUrl/trending.html".toHttpUrl().newBuilder().build()
+        } else if (cleanQuery.isEmpty()) {
+            "$baseUrl/list/$page".toHttpUrl().newBuilder().build()
+        } else {
+            "$baseUrl/cari.html".toHttpUrl().newBuilder()
+                .addQueryParameter("q", cleanQuery)
+                .addQueryParameter("page", page.toString())
+                .apply { if (!sort.isNullOrBlank()) addQueryParameter("sort", sort) }
+                .build()
+        }
         return GET(url, headers)
     }
 
     override fun getFilterList(): AnimeFilterList = AnimeFilterList(SortFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
-    override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
+    override fun searchAnimeNextPageSelector() = "a.page-link:contains(Next), a[rel=next], a.next.page-numbers"
 
     override fun animeDetailsParse(document: Document): SAnime {
         val meta = ExtensionUtils.parseOgDetails(document, "a[rel='category tag'], .genre a", document.location())

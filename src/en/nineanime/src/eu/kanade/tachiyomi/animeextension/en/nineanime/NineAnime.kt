@@ -37,14 +37,14 @@ class NineAnime : BaseParsedAnimeSource() {
     override fun fallbackAnimeSelectors() = listOf("div.flw-item", "article:has(a[href] img)", "a[href*='/watch/']:has(img)")
 
     override fun popularAnimeRequest(page: Int): Request =
-        GET("$baseUrl/most-popular?page=$page", headers)
+        GET("$baseUrl/statuses/ongoing/?page=$page", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
         val link = if (element.tagName() == "a") element else element.selectFirst("a[href]") ?: return SAnime.create()
         val img = element.selectFirst("img")
         val rawTitle = element.selectFirst(".card-title, .film-name, h2, h3")?.text().orEmpty()
-            .ifBlank { link.attr("title") }
             .ifBlank { img?.attr("alt").orEmpty() }
+            .ifBlank { link.attr("title") }
             .ifBlank { link.text().trim() }
         return SAnime.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
@@ -53,12 +53,12 @@ class NineAnime : BaseParsedAnimeSource() {
         }
     }
 
-    override fun popularAnimeNextPageSelector() = "a[rel=next], a[title='Next'], li.page-item.active + li a"
+    override fun popularAnimeNextPageSelector() = "a.rp-next, a.page-btn:has(span.sr-only:contains(Next)), a[title='Next'], a[rel=next]"
 
     override fun latestUpdatesSelector() = popularAnimeSelector()
 
     override fun latestUpdatesRequest(page: Int): Request =
-        GET("$baseUrl/recently-updated?page=$page", headers)
+        if (page <= 1) GET("$baseUrl/", headers) else GET("$baseUrl/page/$page", headers)
 
     override fun latestUpdatesFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun latestUpdatesNextPageSelector() = popularAnimeNextPageSelector()
@@ -72,6 +72,8 @@ class NineAnime : BaseParsedAnimeSource() {
             "$baseUrl/$listPath".toHttpUrl().newBuilder()
                 .addQueryParameter("page", page.toString())
                 .build()
+        } else if (cleanQuery.isEmpty()) {
+            if (page <= 1) "$baseUrl/".toHttpUrl() else "$baseUrl/page/$page".toHttpUrl()
         } else {
             "$baseUrl/search".toHttpUrl().newBuilder()
                 .addQueryParameter("keyword", cleanQuery)
@@ -135,11 +137,13 @@ class NineAnime : BaseParsedAnimeSource() {
 
     private class BrowseFilter : AnimeFilter.Select<String>(
         "Browse (when search is empty)",
-        arrayOf("Default", "Most Popular", "Recently Updated"),
+        arrayOf("Default", "Ongoing", "Movies", "TV Series", "OVA"),
     ) {
         fun selectedPath(): String = when (state) {
-            1 -> "most-popular"
-            2 -> "recently-updated"
+            1 -> "statuses/ongoing/"
+            2 -> "types/movie/"
+            3 -> "types/tv/"
+            4 -> "types/ova/"
             else -> ""
         }
     }

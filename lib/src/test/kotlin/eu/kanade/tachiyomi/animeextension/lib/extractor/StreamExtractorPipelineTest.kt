@@ -157,4 +157,24 @@ class StreamExtractorPipelineTest {
         assertEquals("DoodStream (MP4)", stream.quality)
         assertEquals("$origin/", stream.headers["Referer"])
     }
+
+    @Test
+    fun pipeline_unwrapsBase64AndJsonEmbedWrappers() {
+        val pipeline = StreamExtractorPipeline(client, Headers.headersOf("User-Agent", "TestAgent/1.0"))
+        // Base64 of: https://storage.animekita.org/ro/sample.mp4
+        val directB64 = java.util.Base64.getEncoder()
+            .encodeToString("https://storage.animekita.org/ro/sample.mp4".toByteArray())
+        assertEquals(
+            "https://storage.animekita.org/ro/sample.mp4",
+            pipeline.unwrapEncodedEmbedUrl("https://nontonanime.id/stream/v2/$directB64"),
+        )
+
+        // Base64 of: {"u":"https:\/\/megaplay.buzz\/stream\/s-2\/436737\/sub","e":123}
+        val jsonB64 = java.util.Base64.getEncoder()
+            .encodeToString("""{"u":"https:\/\/megaplay.buzz\/stream\/s-2\/436737\/sub","e":123}""".toByteArray())
+        assertEquals(
+            "https://megaplay.buzz/stream/s-2/436737/sub",
+            pipeline.unwrapEncodedEmbedUrl("https://9anime.ke/stream/embed/$jsonB64"),
+        )
+    }
 }
