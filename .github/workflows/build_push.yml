@@ -59,22 +59,53 @@ jobs:
           chmod +x gradlew
           ./gradlew :lib:testDebugUnitTest assembleRelease --stacktrace
 
-      - name: Collect APKs, generate index, and validate manifests/APKs
+      - name: Collect APKs, generate index/repo.json/icons, and validate manifests/APKs
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          mkdir -p repo-out/apk
+          mkdir -p repo-out/apk repo-out/icon
           find src -path "*/build/outputs/apk/release/*.apk" -exec cp {} repo-out/apk/ \;
           ls -lh repo-out/apk/
 
           python3 - <<'EOF'
-          import os, re, json, glob, hashlib, xml.etree.ElementTree as ET
+          import os, re, json, glob, hashlib, shutil, subprocess, xml.etree.ElementTree as ET
 
           ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+          SHARED_ICON_SRC = "lib/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
 
           def generate_source_id(name: str, lang: str, version_id: int = 1) -> str:
               seed = f"{name.lower()}/{lang}/{version_id}".encode("utf-8")
               digest = hashlib.md5(seed).digest()
               source_id = int.from_bytes(digest[:8], "big") & 0x7FFFFFFFFFFFFFFF
               return str(source_id)
+
+          def extract_sha256_fingerprint(apk_path: str) -> str:
+              sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or ""
+              if sdk:
+                  bt_dirs = sorted(
+                      glob.glob(os.path.join(sdk, "build-tools", "*")),
+                      key=lambda p: tuple(int(x) for x in re.findall(r"\d+", os.path.basename(p))),
+                  )
+                  for bt in reversed(bt_dirs):
+                      apksigner = os.path.join(bt, "apksigner")
+                      if os.path.isfile(apksigner) and os.access(apksigner, os.X_OK):
+                          out = subprocess.check_output(
+                              [apksigner, "verify", "--print-certs", apk_path],
+                              text=True,
+                              stderr=subprocess.STDOUT,
+                          )
+                          m = re.search(r"SHA-256 digest:\s*([0-9a-fA-F:]+)", out)
+                          if m:
+                              return m.group(1).replace(":", "").lower()
+              out = subprocess.check_output(
+                  ["keytool", "-printcert", "-jarfile", apk_path],
+                  text=True,
+                  stderr=subprocess.STDOUT,
+              )
+              m = re.search(r"SHA256:\s*([0-9a-fA-F:]+)", out)
+              if m:
+                  return m.group(1).replace(":", "").lower()
+              raise SystemExit(f"ERROR: Could not extract SHA-256 fingerprint from {apk_path}")
 
           def find_base_url(mod_dir: str) -> str:
               for kt in sorted(glob.glob(f"{mod_dir}/src/**/*.kt", recursive=True)):
@@ -126,7 +157,11 @@ jobs:
               if meta.get("tachiyomi.animeextension.nsfw") != str(expected_nsfw):
                   raise SystemExit(f"ERROR: nsfw flag mismatch in {mod_dir}: {meta.get('tachiyomi.animeextension.nsfw')} != {expected_nsfw}")
 
+          if not os.path.isfile(SHARED_ICON_SRC):
+              raise SystemExit(f"ERROR: Shared extension icon missing: {SHARED_ICON_SRC}")
+
           entries = []
+          fingerprints = set()
           build_files = sorted(glob.glob("src/*/*/build.gradle"))
           if not build_files:
               raise SystemExit("ERROR: No extension modules found.")
@@ -168,6 +203,11 @@ jobs:
               if os.path.getsize(apk_path) < 1024:
                   raise SystemExit(f"ERROR: APK appears truncated/empty: {apk_path}")
               apk_name = os.path.basename(apk_path)
+              fingerprints.add(extract_sha256_fingerprint(apk_path))
+
+              icon_dst = f"repo-out/icon/{expected_pkg}.png"
+              shutil.copyfile(SHARED_ICON_SRC, icon_dst)
+              assert os.path.getsize(icon_dst) > 100, f"ERROR: Icon empty: {icon_dst}"
 
               entries.append({
                   "name": f"Aniyomi: {ext_name}",
@@ -177,6 +217,7 @@ jobs:
                   "code": code,
                   "version": version,
                   "nsfw": nsfw,
+                  "torrent": 0,
                   "sources": [
                       {
                           "name": ext_name,
@@ -187,17 +228,37 @@ jobs:
                   ]
               })
 
+          if len(fingerprints) != 1:
+              raise SystemExit(f"ERROR: Expected 1 consistent signing fingerprint across APKs, found: {fingerprints}")
+          fingerprint = next(iter(fingerprints))
+          if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+              raise SystemExit(f"ERROR: Invalid SHA-256 fingerprint format: {fingerprint!r}")
+
+          github_repo = os.environ.get("GITHUB_REPOSITORY", "Cukurikik/Extension")
+          repo_meta = {
+              "meta": {
+                  "name": "Cukurikik Extension",
+                  "shortName": "Cukurikik",
+                  "website": f"https://github.com/{github_repo}",
+                  "signingKeyFingerprint": fingerprint
+              }
+          }
+
           with open("repo-out/index.json", "w", encoding="utf-8") as f:
               json.dump(entries, f, indent=2, ensure_ascii=False)
           with open("repo-out/index.min.json", "w", encoding="utf-8") as f:
               json.dump(entries, f, separators=(",", ":"), ensure_ascii=False)
+          with open("repo-out/repo.json", "w", encoding="utf-8") as f:
+              json.dump(repo_meta, f, indent=2, ensure_ascii=False)
 
           # Round-trip parity check
           full_data = json.load(open("repo-out/index.json", encoding="utf-8"))
           min_data = json.load(open("repo-out/index.min.json", encoding="utf-8"))
+          meta_data = json.load(open("repo-out/repo.json", encoding="utf-8"))
           assert full_data == min_data, "ERROR: index.json and index.min.json diverged"
           assert len(full_data) == len(build_files), "ERROR: Entry count mismatch"
-          print(f"Verified manifests, APKs, and indexes for all {len(entries)} Aniyomi extensions.")
+          assert meta_data["meta"]["signingKeyFingerprint"] == fingerprint
+          print(f"Verified manifests, APKs, icons, repo.json ({fingerprint[:12]}...), and indexes for all {len(entries)} Aniyomi extensions.")
           EOF
 
       - name: Verify APK signatures (v1/v2/v3) and alignment

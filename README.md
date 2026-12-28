@@ -85,7 +85,7 @@ Hasil APK berada di `src/<lang>/<module>/build/outputs/apk/release/aniyomi-<lang
 https://raw.githubusercontent.com/Cukurikik/Extension/repo/index.min.json
 ```
 
-Skrip CI menghasilkan `id` numerik Long standar Aniyomi (`MD5("${name.lowercase()}/$lang/$versionId")`, 8 byte big-endian di-mask `Long.MAX_VALUE`) dan mengisi `baseUrl` langsung dari setiap modul.
+Skrip CI menghasilkan `repo.json` (metadata + fingerprint SHA-256 sertifikat penandatangan yang dibaca Aniyomi saat menambahkan repository), `icon/<pkg>.png`, serta `index.json`/`index.min.json` dengan `id` numerik Long standar Aniyomi (`MD5("${name.lowercase()}/$lang/$versionId")`, 8 byte big-endian di-mask `Long.MAX_VALUE`) dan `baseUrl` langsung dari setiap modul.
 
 ## Menambah Ekstensi Baru
 
