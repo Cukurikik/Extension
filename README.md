@@ -11,8 +11,11 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** bergaya **Aniyomi 
 | `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | Kartu `article.bk-kartu` + ekstraksi `data-embed` dan `iframe` |
 | `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | Kartu `article.movie-list-card`, episode tombol `data-episode` (`?ep=N`) + `iframe` |
 | `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | Anime berbasis ID AniList, link `/anime/<slug>-<id>` & search `/search?q=` |
+| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | Link `/anime/`, tag genre `.anime-genre-tag` |
+| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | Kartu `a.card-link` + `.card-title`, search `/search?keyword=` |
+| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | Kartu `div.flw-item, div.item`, search `/search?keyword=` |
 
-> **Catatan Probe:** `miruro.cx` dan `anivault.tv/home` mengembalikan **HTTP 403 (Cloudflare challenge `Just a moment...`)** sehingga belum bisa dibuat module tanpa dukungan anti-bot di aplikasi.
+> **Catatan Probe:** `miruro.cx`, `anivault.tv/home`, `animeindo.cloud`, `anime-space.org/home/`, dan `gogoanime.id/home` mengembalikan **HTTP 403 (Cloudflare challenge `Just a moment...`)** sehingga belum bisa dibuat module tanpa dukungan anti-bot di aplikasi.
 
 ## Struktur Repository
 

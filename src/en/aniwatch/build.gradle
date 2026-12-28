@@ -1,0 +1,9 @@
+ext {
+    extName = 'AniWatch'
+    pkgNameSuffix = 'en.aniwatch'
+    extClass = 'AniWatch'
+    extVersionCode = 1
+    isNsfw = false
+}
+
+apply from: "$rootDir/common.gradle"
