@@ -4,18 +4,18 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** khusus untuk **Ani
 
 ## Daftar Ekstensi
 
-| Module | Nama | Bahasa | Base URL | Status Extractor Video |
+| Module | Nama | Bahasa | Base URL Default | Versi & Fitur Produksi |
 |---|---|---|---|---|
-| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | **Prioritas utama (end-to-end)**: WP REST filter + sort filter + `StreamExtractorPipeline` + unit test |
-| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | Pipeline `:lib` + preferensi mirror (`indoxxidlix.global`, `lk21layarkaca21film.live`, `idlix.casa`, `klikxxi.stream`) |
-| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | Pipeline `:lib` (menunggu validasi host embed live per situs) |
-| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | Pipeline `:lib` (menunggu validasi host embed live per situs) |
-| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | Pipeline `:lib` + selektor kartu ketat + paginasi |
-| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | Pipeline `:lib` + selektor kartu ketat + paginasi |
-| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | Pipeline `:lib` + paginasi |
-| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | Pipeline `:lib` + paginasi |
+| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | `v1.4.2`: WP REST filter + sort filter + mirror kustom + rate limit/retry/Cloudflare + diagnostik host |
+| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | `v1.4.2`: AJAX tab `idmuvi-core` + 5 preset mirror + mirror kustom + filter genre/urutan |
+| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | `v1.4.2`: Multi-server `data-embed` + filter genre/urutan + mirror kustom + diagnostik host |
+| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | `v1.4.2`: Selektor fallback + filter urutan + episode fallback + mirror kustom + diagnostik host |
+| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | `v1.4.2`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
+| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | `v1.4.2`: Selektor fallback + paginasi + filter urutan + mirror kustom + diagnostik host |
+| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | `v1.4.2`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
+| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | `v1.4.2`: Selektor fallback + paginasi + filter browse + mirror kustom + diagnostik host |
 
-> **Catatan:** Beberapa situs target dapat mengaktifkan tantangan Cloudflare atau mengganti domain/host embed sewaktu-waktu. Seluruh ekstensi kini memakai `network.cloudflareClient` dan header peramban realistis melalui `:lib`.
+> **Catatan:** Seluruh ekstensi kini dilengkapi `network.client` (dengan dukungan Cloudflare bawaan), `rateLimit(3 req/detik)`, timeout, retry otomatis (`429/502/503/504`), deteksi tantangan Cloudflare (pesan error mengarahkan ke WebView), dan **Custom Base URL (Mirror)** di pengaturan ekstensi Aniyomi. Pada branch `main`, CI **mewajibkan** secret keystore rilis dan memvalidasi otomatis manifest, APK, serta `index.json` sebelum publish.
 
 ## Struktur Repository
 

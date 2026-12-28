@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.animeextension.en.aniwatch
 
 import eu.kanade.tachiyomi.animeextension.lib.BaseParsedAnimeSource
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import eu.kanade.tachiyomi.animeextension.lib.extractor.PlayerTabResolver
 import eu.kanade.tachiyomi.animeextension.lib.extractor.StreamExtractorPipeline
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -17,8 +19,12 @@ import org.jsoup.nodes.Element
 
 class AniWatch : BaseParsedAnimeSource() {
 
+    companion object {
+        const val DEFAULT_BASE_URL = "https://aniwatchtv.ws"
+    }
+
     override val name = "AniWatch"
-    override val baseUrl = "https://aniwatchtv.ws"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "en"
     override val supportsLatest = true
 
@@ -28,11 +34,13 @@ class AniWatch : BaseParsedAnimeSource() {
 
     override fun popularAnimeSelector() = "div.flw-item, div.item"
 
+    override fun fallbackAnimeSelectors() = listOf("a.card-link", "article:has(a[href] img)", "a[href*='/watch/']:has(img)")
+
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/most-popular?page=$page", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
-        val link = element.selectFirst("a[href]") ?: return SAnime.create()
+        val link = if (element.tagName() == "a") element else element.selectFirst("a[href]") ?: return SAnime.create()
         val img = element.selectFirst("img")
         val rawTitle = element.selectFirst(".item-name, .film-name, h2, h3")?.text().orEmpty()
             .ifBlank { link.attr("title") }
@@ -58,12 +66,22 @@ class AniWatch : BaseParsedAnimeSource() {
     override fun searchAnimeSelector() = popularAnimeSelector()
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
-        val url = "$baseUrl/search".toHttpUrl().newBuilder()
-            .addQueryParameter("keyword", query.trim())
-            .addQueryParameter("page", page.toString())
-            .build()
+        val cleanQuery = query.trim()
+        val listPath = filters.filterIsInstance<BrowseFilter>().firstOrNull()?.selectedPath()
+        val url = if (cleanQuery.isEmpty() && !listPath.isNullOrBlank()) {
+            "$baseUrl/$listPath".toHttpUrl().newBuilder()
+                .addQueryParameter("page", page.toString())
+                .build()
+        } else {
+            "$baseUrl/search".toHttpUrl().newBuilder()
+                .addQueryParameter("keyword", cleanQuery)
+                .addQueryParameter("page", page.toString())
+                .build()
+        }
         return GET(url, headers)
     }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList(BrowseFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
@@ -103,14 +121,26 @@ class AniWatch : BaseParsedAnimeSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("No playable stream found on AniWatch.")
+        val servers = PlayerTabResolver.extractServerCandidates(html, pageUrl)
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl, extraCandidates = servers)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("AniWatch"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     override fun videoListSelector() = throw UnsupportedOperationException()
     override fun videoFromElement(element: Element): Video = throw UnsupportedOperationException()
     override fun videoUrlParse(document: Document): String = throw UnsupportedOperationException()
+
+    private class BrowseFilter : AnimeFilter.Select<String>(
+        "Browse (when search is empty)",
+        arrayOf("Default", "Most Popular", "Recently Updated"),
+    ) {
+        fun selectedPath(): String = when (state) {
+            1 -> "most-popular"
+            2 -> "recently-updated"
+            else -> ""
+        }
+    }
 }

@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.animeextension.id.nontonanimeid
 
 import eu.kanade.tachiyomi.animeextension.lib.BaseParsedAnimeSource
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import eu.kanade.tachiyomi.animeextension.lib.extractor.PlayerTabResolver
 import eu.kanade.tachiyomi.animeextension.lib.extractor.StreamExtractorPipeline
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -17,8 +19,12 @@ import org.jsoup.nodes.Element
 
 class NontonAnimeID : BaseParsedAnimeSource() {
 
+    companion object {
+        const val DEFAULT_BASE_URL = "https://nontonanime.id"
+    }
+
     override val name = "NontonAnimeID"
-    override val baseUrl = "https://nontonanime.id"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "id"
     override val supportsLatest = true
 
@@ -26,20 +32,23 @@ class NontonAnimeID : BaseParsedAnimeSource() {
         StreamExtractorPipeline(client = client, baseHeaders = headers)
     }
 
-    override fun popularAnimeSelector() = "main a[href*='/anime/']:has(img), article a[href*='/anime/']:has(img), a[href*='/anime/']:has(img)"
+    override fun popularAnimeSelector() = "main a[href*='/anime/']:has(img), article a[href*='/anime/']:has(img)"
+
+    override fun fallbackAnimeSelectors() = listOf("a[href*='/anime/']:has(img)", "article:has(a[href] img)")
 
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/anime?order=popular&page=$page", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
+        val link = if (element.tagName() == "a") element else element.selectFirst("a[href]") ?: return SAnime.create()
         val img = element.selectFirst("img")
-        val rawTitle = element.attr("title")
+        val rawTitle = link.attr("title")
             .replaceFirst(Regex("^Detail\\s+", RegexOption.IGNORE_CASE), "")
             .ifBlank { element.selectFirst(".trending-anime-title, h2, h3")?.text().orEmpty() }
             .ifBlank { img?.attr("alt").orEmpty() }
-            .ifBlank { element.text().trim() }
+            .ifBlank { link.text().trim() }
         return SAnime.create().apply {
-            setUrlWithoutDomain(element.absUrl("href"))
+            setUrlWithoutDomain(link.absUrl("href"))
             title = rawTitle.trim()
             thumbnail_url = ExtensionUtils.cleanImageUrl(img, baseUrl)
         }
@@ -58,18 +67,29 @@ class NontonAnimeID : BaseParsedAnimeSource() {
     override fun searchAnimeSelector() = popularAnimeSelector()
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
-        val url = "$baseUrl/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", query.trim())
-            .addQueryParameter("page", page.toString())
-            .build()
+        val cleanQuery = query.trim()
+        val order = filters.filterIsInstance<OrderFilter>().firstOrNull()?.selectedValue()
+        val url = if (cleanQuery.isEmpty() && !order.isNullOrBlank()) {
+            "$baseUrl/anime".toHttpUrl().newBuilder()
+                .addQueryParameter("order", order)
+                .addQueryParameter("page", page.toString())
+                .build()
+        } else {
+            "$baseUrl/search".toHttpUrl().newBuilder()
+                .addQueryParameter("q", cleanQuery)
+                .addQueryParameter("page", page.toString())
+                .build()
+        }
         return GET(url, headers)
     }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList(OrderFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
 
     override fun animeDetailsParse(document: Document): SAnime {
-        val meta = ExtensionUtils.parseOgDetails(document, ".anime-genre-tag", document.location())
+        val meta = ExtensionUtils.parseOgDetails(document, ".anime-genre-tag, a[href*='genre']", document.location())
         return ExtensionUtils.applyMeta(SAnime.create(), meta)
     }
 
@@ -103,14 +123,26 @@ class NontonAnimeID : BaseParsedAnimeSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("Stream video tidak ditemukan di NontonAnimeID.")
+        val servers = PlayerTabResolver.extractServerCandidates(html, pageUrl)
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl, extraCandidates = servers)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("NontonAnimeID"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     override fun videoListSelector() = throw UnsupportedOperationException()
     override fun videoFromElement(element: Element): Video = throw UnsupportedOperationException()
     override fun videoUrlParse(document: Document): String = throw UnsupportedOperationException()
+
+    private class OrderFilter : AnimeFilter.Select<String>(
+        "Urutkan (saat kolom cari kosong)",
+        arrayOf("Default", "Populer", "Update Terbaru"),
+    ) {
+        fun selectedValue(): String = when (state) {
+            1 -> "popular"
+            2 -> "update"
+            else -> ""
+        }
+    }
 }

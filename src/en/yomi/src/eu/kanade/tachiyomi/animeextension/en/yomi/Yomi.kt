@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.animeextension.en.yomi
 
 import eu.kanade.tachiyomi.animeextension.lib.BaseParsedAnimeSource
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import eu.kanade.tachiyomi.animeextension.lib.extractor.PlayerTabResolver
 import eu.kanade.tachiyomi.animeextension.lib.extractor.StreamExtractorPipeline
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -17,8 +19,12 @@ import org.jsoup.nodes.Element
 
 class Yomi : BaseParsedAnimeSource() {
 
+    companion object {
+        const val DEFAULT_BASE_URL = "https://yomi.to"
+    }
+
     override val name = "Yomi"
-    override val baseUrl = "https://yomi.to"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "en"
     override val supportsLatest = true
 
@@ -26,21 +32,22 @@ class Yomi : BaseParsedAnimeSource() {
         StreamExtractorPipeline(client = client, baseHeaders = headers)
     }
 
-    // Require an image or card container so header/footer navigation links are ignored.
     override fun popularAnimeSelector() = "main a[href^='/anime/']:has(img), article a[href^='/anime/']:has(img)"
+
+    override fun fallbackAnimeSelectors() = listOf("a[href*='/anime/']:has(img)", "article:has(a[href] img)")
 
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/browse?sort=popular&page=$page", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
-        val href = element.absUrl("href")
+        val link = if (element.tagName() == "a") element else element.selectFirst("a[href]") ?: return SAnime.create()
         val img = element.selectFirst("img")
-        val rawTitle = element.attr("title")
+        val rawTitle = link.attr("title")
             .ifBlank { element.selectFirst("h2, h3, span")?.text().orEmpty() }
             .ifBlank { img?.attr("alt").orEmpty() }
-            .ifBlank { element.text().trim() }
+            .ifBlank { link.text().trim() }
         return SAnime.create().apply {
-            setUrlWithoutDomain(href)
+            setUrlWithoutDomain(link.absUrl("href"))
             title = rawTitle.trim()
             thumbnail_url = ExtensionUtils.cleanImageUrl(img, baseUrl)
         }
@@ -59,12 +66,23 @@ class Yomi : BaseParsedAnimeSource() {
     override fun searchAnimeSelector() = popularAnimeSelector()
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
-        val url = "$baseUrl/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", query.trim())
-            .addQueryParameter("page", page.toString())
-            .build()
+        val cleanQuery = query.trim()
+        val sort = filters.filterIsInstance<SortFilter>().firstOrNull()?.selectedValue()
+        val url = if (cleanQuery.isEmpty() && !sort.isNullOrBlank()) {
+            "$baseUrl/browse".toHttpUrl().newBuilder()
+                .addQueryParameter("sort", sort)
+                .addQueryParameter("page", page.toString())
+                .build()
+        } else {
+            "$baseUrl/search".toHttpUrl().newBuilder()
+                .addQueryParameter("q", cleanQuery)
+                .addQueryParameter("page", page.toString())
+                .build()
+        }
         return GET(url, headers)
     }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList(SortFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
@@ -110,14 +128,26 @@ class Yomi : BaseParsedAnimeSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("No playable stream found on Yomi.")
+        val servers = PlayerTabResolver.extractServerCandidates(html, pageUrl)
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl, extraCandidates = servers)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("Yomi"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     override fun videoListSelector() = throw UnsupportedOperationException()
     override fun videoFromElement(element: Element): Video = throw UnsupportedOperationException()
     override fun videoUrlParse(document: Document): String = throw UnsupportedOperationException()
+
+    private class SortFilter : AnimeFilter.Select<String>(
+        "Sort (when search is empty)",
+        arrayOf("Default", "Popular", "Latest"),
+    ) {
+        fun selectedValue(): String = when (state) {
+            1 -> "popular"
+            2 -> "latest"
+            else -> ""
+        }
+    }
 }

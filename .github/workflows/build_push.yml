@@ -28,7 +28,7 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode release keystore from secrets
+      - name: Decode & enforce release keystore from secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -37,10 +37,17 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            if [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+              echo "::error::Decoded release keystore is empty."
+              exit 1
+            fi
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Release keystore decoded successfully."
+          elif [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "::error::Release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are REQUIRED when publishing from main."
+            exit 1
           else
-            echo "::warning::Release signing secrets not set; falling back to local debug signing. Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for persistent APK signatures."
+            echo "::warning::Release signing secrets not set on pull_request; falling back to local debug signing for build verification only."
           fi
 
       - name: Run unit tests & build release APKs
@@ -52,14 +59,16 @@ jobs:
           chmod +x gradlew
           ./gradlew :lib:testDebugUnitTest assembleRelease --stacktrace
 
-      - name: Collect APKs and generate index.json / index.min.json
+      - name: Collect APKs, generate index, and validate manifests/APKs
         run: |
           mkdir -p repo-out/apk
           find src -path "*/build/outputs/apk/release/*.apk" -exec cp {} repo-out/apk/ \;
           ls -lh repo-out/apk/
 
           python3 - <<'EOF'
-          import os, re, json, glob, hashlib
+          import os, re, json, glob, hashlib, xml.etree.ElementTree as ET
+
+          ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
           def generate_source_id(name: str, lang: str, version_id: int = 1) -> str:
               seed = f"{name.lower()}/{lang}/{version_id}".encode("utf-8")
@@ -88,8 +97,37 @@ jobs:
                       return int(m.group(1))
               return 1
 
+          def validate_merged_manifest(mod_dir: str, expected_pkg: str, expected_code: int, expected_ver: str, expected_class: str, expected_nsfw: int):
+              manifest_path = os.path.join(mod_dir, "build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml")
+              if not os.path.isfile(manifest_path):
+                  raise SystemExit(f"ERROR: Merged manifest missing for {mod_dir}: {manifest_path}")
+              root = ET.parse(manifest_path).getroot()
+              pkg = root.attrib.get("package", "")
+              ver_code = int(root.attrib.get(f"{ANDROID_NS}versionCode", "0"))
+              ver_name = root.attrib.get(f"{ANDROID_NS}versionName", "")
+              if pkg != expected_pkg:
+                  raise SystemExit(f"ERROR: Manifest package mismatch in {mod_dir}: {pkg} != {expected_pkg}")
+              if ver_code != expected_code or ver_name != expected_ver:
+                  raise SystemExit(f"ERROR: Manifest version mismatch in {mod_dir}: {ver_code}/{ver_name} != {expected_code}/{expected_ver}")
+
+              app = root.find("application")
+              if app is None:
+                  raise SystemExit(f"ERROR: <application> missing in {manifest_path}")
+              meta = {
+                  el.attrib.get(f"{ANDROID_NS}name"): el.attrib.get(f"{ANDROID_NS}value")
+                  for el in app.findall("meta-data")
+              }
+              if meta.get("tachiyomi.animeextension.class") != f".{expected_class}":
+                  raise SystemExit(f"ERROR: extClass mismatch in {mod_dir}: {meta.get('tachiyomi.animeextension.class')} != .{expected_class}")
+              if meta.get("tachiyomi.animeextension.nsfw") != str(expected_nsfw):
+                  raise SystemExit(f"ERROR: nsfw flag mismatch in {mod_dir}: {meta.get('tachiyomi.animeextension.nsfw')} != {expected_nsfw}")
+
           entries = []
-          for bg in sorted(glob.glob("src/*/*/build.gradle")):
+          build_files = sorted(glob.glob("src/*/*/build.gradle"))
+          if not build_files:
+              raise SystemExit("ERROR: No extension modules found.")
+
+          for bg in build_files:
               parts = bg.replace("\\", "/").split("/")
               lang, mod = parts[1], parts[2]
               mod_dir = os.path.dirname(bg)
@@ -100,29 +138,39 @@ jobs:
                   return m.group(1).strip() if m else default
 
               ext_name = grab("extName", mod)
+              ext_class = grab("extClass", mod)
               pkg_suffix = grab("pkgNameSuffix", f"{lang}.{mod}")
               code = int(grab("extVersionCode", "1"))
+              version = f"1.4.{code}"
               nsfw = 1 if grab("isNsfw", "false").lower() == "true" else 0
+              expected_pkg = f"eu.kanade.tachiyomi.animeextension.{pkg_suffix}"
               base_url = find_base_url(mod_dir)
               version_id = find_version_id(mod_dir)
               source_id = generate_source_id(ext_name, lang, version_id)
 
-              if not base_url:
-                  raise SystemExit(f"ERROR: Could not extract baseUrl for {mod_dir}")
+              if not base_url.startswith("https://"):
+                  raise SystemExit(f"ERROR: Invalid or missing HTTPS baseUrl for {mod_dir}: {base_url!r}")
+              if not source_id.isdigit() or not (0 <= int(source_id) <= (1 << 63) - 1):
+                  raise SystemExit(f"ERROR: Invalid Aniyomi numeric Long source ID for {mod_dir}: {source_id!r}")
 
-              apk_pattern = f"repo-out/apk/aniyomi-{pkg_suffix}-v1.4.{code}*.apk"
+              validate_merged_manifest(mod_dir, expected_pkg, code, version, ext_class, nsfw)
+
+              apk_pattern = f"repo-out/apk/aniyomi-{pkg_suffix}-v{version}*.apk"
               matches = sorted(glob.glob(apk_pattern))
               if not matches:
                   raise SystemExit(f"ERROR: APK matching {apk_pattern} not found")
-              apk_name = os.path.basename(matches[0])
+              apk_path = matches[0]
+              if os.path.getsize(apk_path) < 1024:
+                  raise SystemExit(f"ERROR: APK appears truncated/empty: {apk_path}")
+              apk_name = os.path.basename(apk_path)
 
               entries.append({
                   "name": f"Aniyomi: {ext_name}",
-                  "pkg": f"eu.kanade.tachiyomi.animeextension.{pkg_suffix}",
+                  "pkg": expected_pkg,
                   "apk": apk_name,
                   "lang": lang,
                   "code": code,
-                  "version": f"1.4.{code}",
+                  "version": version,
                   "nsfw": nsfw,
                   "sources": [
                       {
@@ -138,7 +186,13 @@ jobs:
               json.dump(entries, f, indent=2, ensure_ascii=False)
           with open("repo-out/index.min.json", "w", encoding="utf-8") as f:
               json.dump(entries, f, separators=(",", ":"), ensure_ascii=False)
-          print(f"Generated index for {len(entries)} Aniyomi extensions")
+
+          # Round-trip parity check
+          full_data = json.load(open("repo-out/index.json", encoding="utf-8"))
+          min_data = json.load(open("repo-out/index.min.json", encoding="utf-8"))
+          assert full_data == min_data, "ERROR: index.json and index.min.json diverged"
+          assert len(full_data) == len(build_files), "ERROR: Entry count mismatch"
+          print(f"Verified manifests, APKs, and indexes for all {len(entries)} Aniyomi extensions.")
           EOF
 
       - name: Upload APK artifacts

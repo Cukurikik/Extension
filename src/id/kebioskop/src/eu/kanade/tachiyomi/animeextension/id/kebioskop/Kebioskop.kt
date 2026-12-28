@@ -19,8 +19,12 @@ import org.jsoup.nodes.Element
 
 class Kebioskop : BaseParsedAnimeSource() {
 
+    companion object {
+        const val DEFAULT_BASE_URL = "https://bioskopkeren.top"
+    }
+
     override val name = "BioskopKeren"
-    override val baseUrl = "https://bioskopkeren.top"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "id"
     override val supportsLatest = true
 
@@ -29,6 +33,8 @@ class Kebioskop : BaseParsedAnimeSource() {
     }
 
     override fun popularAnimeSelector() = "article.bk-kartu"
+
+    override fun fallbackAnimeSelectors() = listOf("article.item", "article:has(a[href] img)", ".bk-kartu")
 
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/page/$page/?orderby=popular", headers)

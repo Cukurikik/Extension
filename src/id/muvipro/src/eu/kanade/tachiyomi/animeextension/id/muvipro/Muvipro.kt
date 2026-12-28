@@ -24,7 +24,7 @@ import org.jsoup.nodes.Element
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class Muvipro : BaseParsedAnimeSource(), ConfigurableAnimeSource {
+class Muvipro : BaseParsedAnimeSource() {
 
     companion object {
         const val DEFAULT_BASE_URL = "https://filmlayarkaca21.xyz"
@@ -40,35 +40,40 @@ class Muvipro : BaseParsedAnimeSource(), ConfigurableAnimeSource {
     }
 
     override val name = "Muvipro Film"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "id"
     override val supportsLatest = true
 
-    private val preferences: SharedPreferences by lazy {
-        Injekt.get<Application>().getSharedPreferences("source_$id", 0x0000)
-    }
-
     override val baseUrl: String
-        get() = preferences.getString(PREF_BASE_URL_KEY, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
+        get() {
+            val custom = preferences.getString(
+                eu.kanade.tachiyomi.animeextension.lib.BaseUrlConfig.PREF_CUSTOM_BASE_URL_KEY,
+                null,
+            )
+            val preset = preferences.getString(PREF_BASE_URL_KEY, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
+            return eu.kanade.tachiyomi.animeextension.lib.BaseUrlConfig.sanitizeCustomBaseUrl(custom, preset)
+        }
 
     private val extractorPipeline by lazy {
         StreamExtractorPipeline(client = client, baseHeaders = headers)
     }
 
-    override fun getSourcePreferences(): SharedPreferences = preferences
-
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         val mirrorPref = ListPreference(screen.context).apply {
             key = PREF_BASE_URL_KEY
-            title = "Mirror Domain"
+            title = "Mirror Domain Preset"
             summary = "%s (mulai ulang aplikasi jika domain belum berubah)"
             entries = MIRRORS.map { it.first }.toTypedArray()
             entryValues = MIRRORS.map { it.second }.toTypedArray()
             setDefaultValue(DEFAULT_BASE_URL)
         }
         screen.addPreference(mirrorPref)
+        super.setupPreferenceScreen(screen)
     }
 
     override fun popularAnimeSelector() = "article.item-infinite[itemtype*=Movie], article.item-infinite"
+
+    override fun fallbackAnimeSelectors() = listOf("article.item", "article:has(a[href] img)", ".item-movie")
 
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/page/$page/?orderby=popular", headers)

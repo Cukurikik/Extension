@@ -24,7 +24,7 @@ class RebahinLK21 : BaseHttpAnimeSource() {
     }
 
     override val name = "Rebahin LK21"
-    override val baseUrl = DEFAULT_BASE_URL
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "id"
     override val supportsLatest = true
 
@@ -45,7 +45,9 @@ class RebahinLK21 : BaseHttpAnimeSource() {
     }
 
     override fun popularAnimeParse(response: Response): AnimesPage {
+        val pageUrl = response.request.url.toString()
         val body = response.use { it.body?.string().orEmpty() }
+        eu.kanade.tachiyomi.animeextension.lib.CloudflareDetector.throwIfChallenge(body, pageUrl, response.code)
         val parsed = WpPostsParser.parsePostsPage(body, perPage = PER_PAGE, filterNonMedia = true)
         val list = parsed.items.map { item ->
             SAnime.create().apply {

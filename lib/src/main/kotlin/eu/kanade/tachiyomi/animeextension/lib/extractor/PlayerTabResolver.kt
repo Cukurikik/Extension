@@ -26,20 +26,47 @@ object PlayerTabResolver {
         val doc = Jsoup.parse(html, pageUrl)
         val candidates = mutableListOf<ServerCandidate>()
 
-        doc.select("[data-embed], [data-video], [data-player], [data-iframe], [data-server-url]").forEach { el ->
+        val serverAttrs = listOf(
+            "data-embed",
+            "data-video",
+            "data-player",
+            "data-iframe",
+            "data-server-url",
+            "data-url",
+            "data-link",
+            "data-src-player",
+            "data-src",
+        )
+        val cssQuery = serverAttrs.joinToString(", ") { "[$it]" }
+
+        doc.select(cssQuery).forEach { el ->
             val label = el.attr("data-server")
                 .ifBlank { el.attr("data-label") }
                 .ifBlank { el.text().trim() }
                 .take(32)
                 .ifBlank { "Server" }
-            listOf("data-embed", "data-video", "data-player", "data-iframe", "data-server-url").forEach { attr ->
+            for (attr in serverAttrs) {
                 val raw = el.attr(attr).trim()
-                if (raw.isEmpty()) return@forEach
+                if (raw.isEmpty()) continue
                 if (raw.contains("<iframe", ignoreCase = true)) {
                     MediaParser.extractIframeCandidates(raw, pageUrl).forEach { url ->
                         candidates.add(ServerCandidate(url, label))
                     }
                 } else {
+                    val lower = raw.lowercase()
+                    if (
+                        attr == "data-src" &&
+                        el.tagName().equals("img", ignoreCase = true)
+                    ) {
+                        continue
+                    }
+                    if (
+                        lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                        lower.endsWith(".png") || lower.endsWith(".webp") ||
+                        lower.endsWith(".gif") || lower.endsWith(".svg")
+                    ) {
+                        continue
+                    }
                     ExtensionUtils.normalizeUrl(raw, pageUrl)?.let { url ->
                         if (!ExtensionUtils.isLikelyBlockedEmbed(url)) {
                             candidates.add(ServerCandidate(url, label))

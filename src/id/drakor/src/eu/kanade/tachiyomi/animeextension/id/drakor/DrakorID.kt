@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.animeextension.id.drakor
 
 import eu.kanade.tachiyomi.animeextension.lib.BaseParsedAnimeSource
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import eu.kanade.tachiyomi.animeextension.lib.extractor.PlayerTabResolver
 import eu.kanade.tachiyomi.animeextension.lib.extractor.StreamExtractorPipeline
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -17,8 +19,12 @@ import org.jsoup.nodes.Element
 
 class DrakorID : BaseParsedAnimeSource() {
 
+    companion object {
+        const val DEFAULT_BASE_URL = "https://drakorid.to"
+    }
+
     override val name = "Drakor ID"
-    override val baseUrl = "https://drakorid.to"
+    override val defaultBaseUrl = DEFAULT_BASE_URL
     override val lang = "id"
     override val supportsLatest = true
 
@@ -27,6 +33,8 @@ class DrakorID : BaseParsedAnimeSource() {
     }
 
     override fun popularAnimeSelector() = "article.movie-list-card"
+
+    override fun fallbackAnimeSelectors() = listOf("article:has(a[href] img)", ".movie-list-card", ".card:has(a[href] img)")
 
     override fun popularAnimeRequest(page: Int): Request =
         GET("$baseUrl/page/$page/?sort=popular", headers)
@@ -38,6 +46,7 @@ class DrakorID : BaseParsedAnimeSource() {
             .orEmpty()
             .ifBlank { link.attr("title") }
             .ifBlank { img?.attr("alt").orEmpty() }
+            .ifBlank { link.text().trim() }
         return SAnime.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = rawTitle.trim()
@@ -45,7 +54,7 @@ class DrakorID : BaseParsedAnimeSource() {
         }
     }
 
-    override fun popularAnimeNextPageSelector() = "a.next.page-numbers, link[rel=next]"
+    override fun popularAnimeNextPageSelector() = "a.next.page-numbers, link[rel=next], a[rel=next]"
 
     override fun latestUpdatesSelector() = popularAnimeSelector()
 
@@ -58,12 +67,16 @@ class DrakorID : BaseParsedAnimeSource() {
     override fun searchAnimeSelector() = popularAnimeSelector()
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
+        val sort = filters.filterIsInstance<SortFilter>().firstOrNull()?.selectedValue()
         val url = "$baseUrl/cari.html".toHttpUrl().newBuilder()
             .addQueryParameter("q", query.trim())
             .addQueryParameter("page", page.toString())
+            .apply { if (!sort.isNullOrBlank()) addQueryParameter("sort", sort) }
             .build()
         return GET(url, headers)
     }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList(SortFilter())
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
@@ -80,6 +93,17 @@ class DrakorID : BaseParsedAnimeSource() {
         val doc = response.use { Jsoup.parse(it.body?.string().orEmpty(), pageUrl) }
         val buttons = doc.select(episodeListSelector())
         if (buttons.isEmpty()) {
+            val links = doc.select("a[href*='?ep='], a[href*='/episode']").distinctBy { it.absUrl("href") }
+            if (links.isNotEmpty()) {
+                return links.mapIndexed { idx, el ->
+                    val label = el.text().trim().ifBlank { "Episode ${idx + 1}" }
+                    SEpisode.create().apply {
+                        setUrlWithoutDomain(el.absUrl("href"))
+                        name = label
+                        episode_number = ExtensionUtils.extractEpisodeNumber(label, (idx + 1).toFloat())
+                    }
+                }
+            }
             return listOf(
                 SEpisode.create().apply {
                     setUrlWithoutDomain(pageUrl)
@@ -104,14 +128,26 @@ class DrakorID : BaseParsedAnimeSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("Stream video tidak ditemukan di Drakor ID.")
+        val servers = PlayerTabResolver.extractServerCandidates(html, pageUrl)
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl, extraCandidates = servers)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("Drakor ID"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     override fun videoListSelector() = throw UnsupportedOperationException()
     override fun videoFromElement(element: Element): Video = throw UnsupportedOperationException()
     override fun videoUrlParse(document: Document): String = throw UnsupportedOperationException()
+
+    private class SortFilter : AnimeFilter.Select<String>(
+        "Urutkan",
+        arrayOf("Default", "Populer", "Terbaru"),
+    ) {
+        fun selectedValue(): String = when (state) {
+            1 -> "popular"
+            2 -> "latest"
+            else -> ""
+        }
+    }
 }

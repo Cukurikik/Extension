@@ -2,7 +2,7 @@ ext {
     extName = 'Drakor ID'
     pkgNameSuffix = 'id.drakor'
     extClass = 'DrakorID'
-    extVersionCode = 1
+    extVersionCode = 2
     isNsfw = false
 }
 

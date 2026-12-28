@@ -224,13 +224,26 @@ data class ExtractionResult(
     val streams: List<ExtractedStream>,
     val triedHosts: List<String>,
     val failedHosts: List<String>,
+    val blockedHosts: List<String> = emptyList(),
 ) {
     fun formatDiagnosticError(sourceName: String): String {
         if (triedHosts.isEmpty()) {
-            return "Stream video tidak ditemukan di $sourceName (tidak ada iframe/embed yang terdeteksi; cek Cloudflare atau perubahan selector)."
+            return "Stream video tidak ditemukan di $sourceName (tidak ada iframe/embed yang terdeteksi; cek Cloudflare, mirror, atau perubahan selector)."
         }
-        val hostsText = failedHosts.ifEmpty { triedHosts }.distinct().joinToString(", ")
-        return "Stream video tidak ditemukan di $sourceName. Host yang dicoba: $hostsText."
+        val parts = mutableListOf<String>()
+        if (blockedHosts.isNotEmpty()) {
+            parts.add("terhalang Cloudflare: ${blockedHosts.distinct().joinToString(", ")}")
+        }
+        val remaining = failedHosts.filterNot { it in blockedHosts }.distinct()
+        if (remaining.isNotEmpty()) {
+            parts.add("host gagal/belum didukung: ${remaining.joinToString(", ")}")
+        }
+        val detail = if (parts.isEmpty()) {
+            "host dicoba: ${triedHosts.distinct().joinToString(", ")}"
+        } else {
+            parts.joinToString("; ")
+        }
+        return "Stream video tidak ditemukan di $sourceName ($detail)."
     }
 }
 
@@ -252,6 +265,7 @@ class StreamExtractorPipeline(
         val collected = mutableListOf<ExtractedStream>()
         val triedHosts = linkedSetOf<String>()
         val failedHosts = linkedSetOf<String>()
+        val blockedHosts = linkedSetOf<String>()
 
         // 1. Direct media inside the page itself
         collected.addAll(
@@ -265,7 +279,14 @@ class StreamExtractorPipeline(
         for (candidate in allCandidates) {
             val host = hostOf(candidate.url)
             if (host != null) triedHosts.add(host)
-            val found = extractFromUrl(candidate.url, pageUrl, depth = 0, visited = visited)
+            val found = try {
+                extractFromUrl(candidate.url, pageUrl, depth = 0, visited = visited)
+            } catch (cf: eu.kanade.tachiyomi.animeextension.lib.CloudflareChallengeException) {
+                blockedHosts.add(cf.host)
+                emptyList()
+            } catch (_: Throwable) {
+                emptyList()
+            }
             if (found.isEmpty()) {
                 if (host != null) failedHosts.add(host)
             } else {
@@ -285,6 +306,7 @@ class StreamExtractorPipeline(
             streams = finalStreams,
             triedHosts = triedHosts.toList(),
             failedHosts = if (finalStreams.isEmpty()) failedHosts.toList() else emptyList(),
+            blockedHosts = if (finalStreams.isEmpty()) blockedHosts.toList() else emptyList(),
         )
     }
 
@@ -317,20 +339,27 @@ class StreamExtractorPipeline(
 
         val matchingHost = hostExtractors.firstOrNull { it.canHandle(url) }
         if (matchingHost != null) {
-            val extracted = runCatching {
+            val extracted = try {
                 matchingHost.extract(url, referer, client, baseHeaders)
-            }.getOrDefault(emptyList())
+            } catch (cf: eu.kanade.tachiyomi.animeextension.lib.CloudflareChallengeException) {
+                throw cf
+            } catch (_: Throwable) {
+                emptyList()
+            }
             if (extracted.isNotEmpty()) return extracted
         }
 
         val reqHeaders = baseHeaders.newBuilder().set("Referer", referer).build()
         val request = Request.Builder().url(url).headers(reqHeaders).build()
-        val body = runCatching {
+        val body = try {
             client.newCall(request).execute().use { res ->
-                if (!res.isSuccessful) return@use null
-                res.body?.string()
+                if (!res.isSuccessful) null else res.body?.string()
             }
-        }.getOrNull() ?: return emptyList()
+        } catch (cf: eu.kanade.tachiyomi.animeextension.lib.CloudflareChallengeException) {
+            throw cf
+        } catch (_: Throwable) {
+            null
+        } ?: return emptyList()
 
         val label = PlayerTabResolver.extractHostLabel(url)
 

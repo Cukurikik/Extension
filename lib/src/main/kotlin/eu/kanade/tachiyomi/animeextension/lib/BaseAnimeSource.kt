@@ -1,17 +1,30 @@
 package eu.kanade.tachiyomi.animeextension.lib
 
+import android.app.Application
+import android.content.SharedPreferences
+import androidx.preference.EditTextPreference
+import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.animeextension.lib.extractor.ExtractedStream
+import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
+import eu.kanade.tachiyomi.network.interceptor.rateLimit
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 
 data class AnimeMeta(
     val title: String,
@@ -45,6 +58,36 @@ object ExtensionUtils {
     )
 
     private val EPISODE_NUMBER_REGEX = Regex("""(?:ep(?:isode)?\s*[-:.]?\s*)?(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+
+    fun buildHardenedClient(base: OkHttpClient): OkHttpClient =
+        base.newBuilder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .rateLimit(3, 1.seconds)
+            .addInterceptor(NetworkHardeningInterceptor())
+            .build()
+
+    fun addCustomBaseUrlPreference(
+        screen: PreferenceScreen,
+        defaultBaseUrl: String,
+        prefKey: String = BaseUrlConfig.PREF_CUSTOM_BASE_URL_KEY,
+    ) {
+        val pref = EditTextPreference(screen.context).apply {
+            key = prefKey
+            title = "Custom Base URL (Mirror)"
+            summary = "Domain aktif saat ini atau kosongkan untuk bawaan: $defaultBaseUrl"
+            dialogTitle = "Override Domain / Mirror"
+            setDefaultValue("")
+            setOnPreferenceChangeListener { _, newValue ->
+                val raw = (newValue as? String)?.trim().orEmpty()
+                if (raw.isEmpty()) return@setOnPreferenceChangeListener true
+                val sanitized = BaseUrlConfig.sanitizeCustomBaseUrl(raw, "")
+                sanitized.isNotEmpty()
+            }
+        }
+        screen.addPreference(pref)
+    }
 
     fun buildDefaultHeaders(baseUrl: String, userAgent: String = DEFAULT_USER_AGENT): Headers.Builder =
         Headers.Builder()
@@ -183,14 +226,114 @@ object ExtensionUtils {
     }
 }
 
-abstract class BaseHttpAnimeSource : AnimeHttpSource() {
-    override val client: OkHttpClient by lazy { network.cloudflareClient }
+abstract class BaseHttpAnimeSource : AnimeHttpSource(), ConfigurableAnimeSource {
+
+    abstract val defaultBaseUrl: String
+
+    protected val preferences: SharedPreferences by lazy {
+        Injekt.get<Application>().getSharedPreferences("source_$id", 0x0000)
+    }
+
+    override val baseUrl: String
+        get() = BaseUrlConfig.sanitizeCustomBaseUrl(
+            preferences.getString(BaseUrlConfig.PREF_CUSTOM_BASE_URL_KEY, null),
+            defaultBaseUrl,
+        )
+
+    override val client: OkHttpClient by lazy {
+        ExtensionUtils.buildHardenedClient(network.client)
+    }
 
     override fun headersBuilder(): Headers.Builder = ExtensionUtils.buildDefaultHeaders(baseUrl)
+
+    override fun getSourcePreferences(): SharedPreferences = preferences
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        ExtensionUtils.addCustomBaseUrlPreference(screen, defaultBaseUrl)
+    }
 }
 
-abstract class BaseParsedAnimeSource : ParsedAnimeHttpSource() {
-    override val client: OkHttpClient by lazy { network.cloudflareClient }
+abstract class BaseParsedAnimeSource : ParsedAnimeHttpSource(), ConfigurableAnimeSource {
+
+    abstract val defaultBaseUrl: String
+
+    protected open fun fallbackAnimeSelectors(): List<String> = emptyList()
+
+    protected val preferences: SharedPreferences by lazy {
+        Injekt.get<Application>().getSharedPreferences("source_$id", 0x0000)
+    }
+
+    override val baseUrl: String
+        get() = BaseUrlConfig.sanitizeCustomBaseUrl(
+            preferences.getString(BaseUrlConfig.PREF_CUSTOM_BASE_URL_KEY, null),
+            defaultBaseUrl,
+        )
+
+    override val client: OkHttpClient by lazy {
+        ExtensionUtils.buildHardenedClient(network.client)
+    }
 
     override fun headersBuilder(): Headers.Builder = ExtensionUtils.buildDefaultHeaders(baseUrl)
+
+    override fun getSourcePreferences(): SharedPreferences = preferences
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        ExtensionUtils.addCustomBaseUrlPreference(screen, defaultBaseUrl)
+    }
+
+    override fun popularAnimeParse(response: Response): AnimesPage =
+        parseCatalogWithFallback(
+            response = response,
+            primarySelector = popularAnimeSelector(),
+            nextPageSelector = popularAnimeNextPageSelector(),
+            mapper = ::popularAnimeFromElement,
+        )
+
+    override fun latestUpdatesParse(response: Response): AnimesPage =
+        parseCatalogWithFallback(
+            response = response,
+            primarySelector = latestUpdatesSelector(),
+            nextPageSelector = latestUpdatesNextPageSelector(),
+            mapper = ::latestUpdatesFromElement,
+        )
+
+    override fun searchAnimeParse(response: Response): AnimesPage =
+        parseCatalogWithFallback(
+            response = response,
+            primarySelector = searchAnimeSelector(),
+            nextPageSelector = searchAnimeNextPageSelector(),
+            mapper = ::searchAnimeFromElement,
+        )
+
+    private fun parseCatalogWithFallback(
+        response: Response,
+        primarySelector: String,
+        nextPageSelector: String?,
+        mapper: (Element) -> SAnime,
+    ): AnimesPage {
+        val pageUrl = response.request.url.toString()
+        val body = response.use { it.body?.string().orEmpty() }
+        CloudflareDetector.throwIfChallenge(body, pageUrl, response.code)
+
+        val doc = Jsoup.parse(body, pageUrl)
+        var elements = doc.select(primarySelector)
+        if (elements.isEmpty()) {
+            for (fallback in fallbackAnimeSelectors()) {
+                val found = doc.select(fallback)
+                if (found.isNotEmpty()) {
+                    elements = found
+                    break
+                }
+            }
+        }
+
+        val items = elements
+            .mapNotNull { el ->
+                runCatching { mapper(el) }.getOrNull()?.takeIf { it.url.isNotBlank() && it.title.isNotBlank() }
+            }
+            .distinctBy { it.url }
+
+        val hasNextPage = nextPageSelector?.let { sel -> doc.selectFirst(sel) != null } ?: false
+        return AnimesPage(items, hasNextPage)
+    }
 }
