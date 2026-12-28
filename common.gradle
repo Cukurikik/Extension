@@ -1,0 +1,59 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'kotlinx-serialization'
+
+android {
+    namespace "eu.kanade.tachiyomi.animeextension"
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 23
+        targetSdk 34
+        applicationIdSuffix "id.${extClass.toLowerCase()}"
+        versionCode extVersionCode
+        versionName "1.4.${extVersionCode}"
+        setProperty("archivesBaseName", "aniyomi-id.${extClass.toLowerCase()}-v1.4.${extVersionCode}")
+
+        manifestPlaceholders = [
+            appName : "Aniyomi: ${extName}",
+            extClass: ".${extClass}",
+            nsfw    : isNsfw ? "1" : "0",
+        ]
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile "AndroidManifest.xml"
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    compileOnly "com.github.aniyomiorg:extensions-lib:14"
+    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3"
+    compileOnly "org.jsoup:jsoup:1.17.2"
+    compileOnly "com.squareup.okhttp3:okhttp:4.12.0"
+}

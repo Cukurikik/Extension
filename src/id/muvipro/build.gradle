@@ -1,0 +1,9 @@
+ext {
+    extName = 'Muvipro Film'
+    pkgNameSuffix = 'id.muvipro'
+    extClass = 'Muvipro'
+    extVersionCode = 1
+    isNsfw = false
+}
+
+apply from: "$rootDir/common.gradle"
