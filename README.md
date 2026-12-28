@@ -10,6 +10,9 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** bergaya **Aniyomi 
 | `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | Family `idmuvi-core` (`schema.org/Movie`), mirror termasuk `indoxxidlix.global`, `lk21layarkaca21film.live`, `idlix.casa`, `klikxxi.stream` |
 | `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | Kartu `article.bk-kartu` + ekstraksi `data-embed` dan `iframe` |
 | `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | Kartu `article.movie-list-card`, episode tombol `data-episode` (`?ep=N`) + `iframe` |
+| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | Anime berbasis ID AniList, link `/anime/<slug>-<id>` & search `/search?q=` |
+
+> **Catatan Probe:** `miruro.cx` dan `anivault.tv/home` mengembalikan **HTTP 403 (Cloudflare challenge `Just a moment...`)** sehingga belum bisa dibuat module tanpa dukungan anti-bot di aplikasi.
 
 ## Struktur Repository
 
