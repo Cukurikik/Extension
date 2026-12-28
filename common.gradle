@@ -2,17 +2,21 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 apply plugin: 'kotlinx-serialization'
 
+base {
+    def langPart = pkgNameSuffix.tokenize('.')[0]
+    archivesName.set("aniyomi-${langPart}.${extClass.toLowerCase()}-v1.4.${extVersionCode}")
+}
+
 android {
     namespace "eu.kanade.tachiyomi.animeextension"
     compileSdk 34
 
     defaultConfig {
+        applicationId "eu.kanade.tachiyomi.animeextension.${pkgNameSuffix}"
         minSdk 23
         targetSdk 34
-        applicationIdSuffix "id.${extClass.toLowerCase()}"
         versionCode extVersionCode
         versionName "1.4.${extVersionCode}"
-        setProperty("archivesBaseName", "aniyomi-id.${extClass.toLowerCase()}-v1.4.${extVersionCode}")
 
         manifestPlaceholders = [
             appName : "Aniyomi: ${extName}",
@@ -21,10 +25,26 @@ android {
         ]
     }
 
+    def aiStudioKeystore = file("${rootDir}/debug.keystore")
+    signingConfigs {
+        if (aiStudioKeystore.exists()) {
+            debugConfig {
+                storeFile aiStudioKeystore
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
+
     buildTypes {
+        def activeSigning = aiStudioKeystore.exists() ? signingConfigs.debugConfig : signingConfigs.debug
+        debug {
+            signingConfig activeSigning
+        }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig activeSigning
         }
     }
 
