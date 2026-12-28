@@ -142,11 +142,11 @@ class RebahinLK21 : BaseHttpAnimeSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("Stream video tidak ditemukan (mungkin terhalang Cloudflare atau host embed belum didukung).")
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("Rebahin LK21"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     private class OrderFilter : AnimeFilter.Select<String>(

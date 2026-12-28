@@ -6,8 +6,10 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.animeextension.lib.BaseParsedAnimeSource
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import eu.kanade.tachiyomi.animeextension.lib.extractor.PlayerTabResolver
 import eu.kanade.tachiyomi.animeextension.lib.extractor.StreamExtractorPipeline
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -68,10 +70,8 @@ class Muvipro : BaseParsedAnimeSource(), ConfigurableAnimeSource {
 
     override fun popularAnimeSelector() = "article.item-infinite[itemtype*=Movie], article.item-infinite"
 
-    override fun popularAnimeRequest(page: Int): Request {
-        val url = if (page <= 1) "$baseUrl/page/1/?orderby=popular" else "$baseUrl/page/$page/?orderby=popular"
-        return GET(url, headers)
-    }
+    override fun popularAnimeRequest(page: Int): Request =
+        GET("$baseUrl/page/$page/?orderby=popular", headers)
 
     override fun popularAnimeFromElement(element: Element): SAnime {
         val link = element.selectFirst("a[itemprop=url], a[href]") ?: return SAnime.create()
@@ -99,11 +99,27 @@ class Muvipro : BaseParsedAnimeSource(), ConfigurableAnimeSource {
     override fun searchAnimeSelector() = popularAnimeSelector()
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
-        val url = "$baseUrl/page/$page/".toHttpUrl().newBuilder()
-            .addQueryParameter("s", query.trim())
-            .build()
+        val cleanQuery = query.trim()
+        val genreSlug = filters.filterIsInstance<GenreFilter>().firstOrNull()?.selectedSlug()
+        val orderBy = filters.filterIsInstance<OrderFilter>().firstOrNull()?.selectedValue()
+
+        val url = if (cleanQuery.isEmpty() && !genreSlug.isNullOrBlank()) {
+            "$baseUrl/genre/$genreSlug/page/$page/".toHttpUrl().newBuilder().apply {
+                if (!orderBy.isNullOrBlank()) addQueryParameter("orderby", orderBy)
+            }.build()
+        } else {
+            "$baseUrl/page/$page/".toHttpUrl().newBuilder().apply {
+                if (cleanQuery.isNotEmpty()) addQueryParameter("s", cleanQuery)
+                if (!orderBy.isNullOrBlank()) addQueryParameter("orderby", orderBy)
+            }.build()
+        }
         return GET(url, headers)
     }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList(
+        GenreFilter(),
+        OrderFilter(),
+    )
 
     override fun searchAnimeFromElement(element: Element): SAnime = popularAnimeFromElement(element)
     override fun searchAnimeNextPageSelector() = popularAnimeNextPageSelector()
@@ -147,14 +163,35 @@ class Muvipro : BaseParsedAnimeSource(), ConfigurableAnimeSource {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val html = response.use { it.body?.string().orEmpty() }
-        val streams = extractorPipeline.extractFromHtml(html, pageUrl)
-        if (streams.isEmpty()) {
-            throw Exception("Stream video tidak ditemukan pada mirror aktif ($baseUrl).")
+        val ajaxTabs = PlayerTabResolver.resolveIdMuviAjaxTabs(html, pageUrl, client, headers)
+        val result = extractorPipeline.extractWithDiagnostics(html, pageUrl, extraCandidates = ajaxTabs)
+        if (result.streams.isEmpty()) {
+            throw Exception(result.formatDiagnosticError("Muvipro Film ($baseUrl)"))
         }
-        return ExtensionUtils.toAniyomiVideos(streams)
+        return ExtensionUtils.toAniyomiVideos(result.streams)
     }
 
     override fun videoListSelector() = throw UnsupportedOperationException()
     override fun videoFromElement(element: Element): Video = throw UnsupportedOperationException()
     override fun videoUrlParse(document: Document): String = throw UnsupportedOperationException()
+
+    private class GenreFilter : AnimeFilter.Select<String>(
+        "Genre (saat kolom cari kosong)",
+        arrayOf("Semua", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Horror", "Romance", "Sci-Fi", "Thriller"),
+    ) {
+        private val slugs = arrayOf("", "action", "adventure", "animation", "comedy", "crime", "drama", "horror", "romance", "sci-fi", "thriller")
+        fun selectedSlug(): String = slugs[state]
+    }
+
+    private class OrderFilter : AnimeFilter.Select<String>(
+        "Urutkan",
+        arrayOf("Default", "Populer", "Terbaru", "Judul"),
+    ) {
+        fun selectedValue(): String = when (state) {
+            1 -> "popular"
+            2 -> "date"
+            3 -> "title"
+            else -> ""
+        }
+    }
 }

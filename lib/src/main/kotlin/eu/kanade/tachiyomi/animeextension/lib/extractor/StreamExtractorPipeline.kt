@@ -220,29 +220,81 @@ object MediaParser {
         }
 }
 
+data class ExtractionResult(
+    val streams: List<ExtractedStream>,
+    val triedHosts: List<String>,
+    val failedHosts: List<String>,
+) {
+    fun formatDiagnosticError(sourceName: String): String {
+        if (triedHosts.isEmpty()) {
+            return "Stream video tidak ditemukan di $sourceName (tidak ada iframe/embed yang terdeteksi; cek Cloudflare atau perubahan selector)."
+        }
+        val hostsText = failedHosts.ifEmpty { triedHosts }.distinct().joinToString(", ")
+        return "Stream video tidak ditemukan di $sourceName. Host yang dicoba: $hostsText."
+    }
+}
+
 class StreamExtractorPipeline(
     private val client: OkHttpClient,
     private val baseHeaders: Headers,
     private val hostExtractors: List<VideoExtractor> = CommonHostExtractors.defaultList(),
     private val maxDepth: Int = 2,
 ) {
-    fun extractFromHtml(html: String, pageUrl: String): List<ExtractedStream> {
+    fun extractFromHtml(html: String, pageUrl: String): List<ExtractedStream> =
+        extractWithDiagnostics(html, pageUrl).streams
+
+    fun extractWithDiagnostics(
+        html: String,
+        pageUrl: String,
+        extraCandidates: List<ServerCandidate> = emptyList(),
+    ): ExtractionResult {
         val visited = mutableSetOf(pageUrl)
         val collected = mutableListOf<ExtractedStream>()
+        val triedHosts = linkedSetOf<String>()
+        val failedHosts = linkedSetOf<String>()
 
         // 1. Direct media inside the page itself
         collected.addAll(
             MediaParser.extractDirectMediaFromHtml(html, pageUrl, pageUrl, "Direct"),
         )
 
-        // 2. Follow embed / iframe candidates
-        val candidates = MediaParser.extractIframeCandidates(html, pageUrl)
-        for (embedUrl in candidates) {
-            collected.addAll(extractFromUrl(embedUrl, pageUrl, depth = 0, visited = visited))
+        // 2. Follow explicit server candidates + HTML iframe/data-embed candidates
+        val allCandidates = (extraCandidates + PlayerTabResolver.extractServerCandidates(html, pageUrl))
+            .distinctBy { it.url }
+
+        for (candidate in allCandidates) {
+            val host = hostOf(candidate.url)
+            if (host != null) triedHosts.add(host)
+            val found = extractFromUrl(candidate.url, pageUrl, depth = 0, visited = visited)
+            if (found.isEmpty()) {
+                if (host != null) failedHosts.add(host)
+            } else {
+                val labeled = found.map { stream ->
+                    if (candidate.label.isNotBlank() && candidate.label != "Server" && stream.quality.startsWith("Direct")) {
+                        stream.copy(quality = "${candidate.label} - ${stream.quality}")
+                    } else {
+                        stream
+                    }
+                }
+                collected.addAll(labeled)
+            }
         }
 
-        return expandHlsAndSort(collected)
+        val finalStreams = expandHlsAndSort(collected)
+        return ExtractionResult(
+            streams = finalStreams,
+            triedHosts = triedHosts.toList(),
+            failedHosts = if (finalStreams.isEmpty()) failedHosts.toList() else emptyList(),
+        )
     }
+
+    private fun hostOf(url: String): String? =
+        url.substringAfter("://", "")
+            .substringBefore("/")
+            .substringBefore("?")
+            .removePrefix("www.")
+            .lowercase()
+            .ifBlank { null }
 
     fun extractFromUrl(
         url: String,
@@ -280,9 +332,7 @@ class StreamExtractorPipeline(
             }
         }.getOrNull() ?: return emptyList()
 
-        val label = url.substringAfter("://").substringBefore("/").removePrefix("www.").substringBefore(".")
-            .replaceFirstChar { it.uppercase() }
-            .ifBlank { "Embed" }
+        val label = PlayerTabResolver.extractHostLabel(url)
 
         val streams = MediaParser.extractDirectMediaFromHtml(body, url, url, label).toMutableList()
         if (streams.isEmpty() && depth < maxDepth) {
