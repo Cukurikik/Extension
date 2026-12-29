@@ -80,7 +80,8 @@ abstract class HutatsuExtensionService : Service() {
             }
             return
         }
-        val job = scope.launch {
+        inFlight.remove(requestId)?.cancel()
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val result = block()
                 val encoded = json.encodeToString(result)
@@ -104,6 +105,7 @@ abstract class HutatsuExtensionService : Service() {
             }
         }
         inFlight[requestId] = job
+        job.start()
     }
 
     private val binder = object : IHutatsuExtensionService.Stub() {
