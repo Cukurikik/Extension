@@ -1,0 +1,3 @@
+-keep interface com.hutatsu.extension.api.IHutatsuExtensionService { *; }
+-keep interface com.hutatsu.extension.api.IHutatsuExtensionCallback { *; }
+-keep class com.hutatsu.extension.api.model.** { *; }
