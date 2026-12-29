@@ -2,11 +2,15 @@ package com.hutatsu.extension.api.service
 
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
+import android.os.Process
 import com.hutatsu.extension.api.IHutatsuExtensionCallback
 import com.hutatsu.extension.api.IHutatsuExtensionService
 import com.hutatsu.extension.api.model.ExtensionInfo
+import java.security.MessageDigest
 import com.hutatsu.extension.api.model.ItemRequest
 import com.hutatsu.extension.api.model.PagedRequest
 import com.hutatsu.extension.api.model.SearchRequest
@@ -50,13 +54,54 @@ abstract class HutatsuExtensionService : Service() {
     protected abstract fun provideSources(): List<BaseSource>
 
     /**
+     * Optional allowlist of trusted host APK signing certificate SHA-256 digests
+     * (lowercase hex without colons). When empty, callers must match this extension APK's
+     * signing certificate via [PackageManager.SIGNATURE_MATCH].
+     */
+    protected open val allowedCallerCertSha256: Set<String> = emptySet()
+
+    /**
      * Override to restrict binding to specific host package signatures/UIDs.
-     * Defaults to checking that the calling UID belongs to a package allowed by the extension.
+     * Defaults to checking both package identity and signing certificate verification.
      */
     protected open fun isCallerAllowed(callingUid: Int): Boolean {
+        if (callingUid == Process.myUid()) return true
         val packages = packageManager.getPackagesForUid(callingUid) ?: return false
         return packages.any { pkg ->
-            pkg == "com.hutatsu.app" || pkg.startsWith("com.hutatsu.app.") || pkg == packageName
+            val isAllowedPkg = pkg == "com.hutatsu.app" || pkg.startsWith("com.hutatsu.app.") || pkg == packageName
+            isAllowedPkg && hasAllowedSignature(pkg)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasAllowedSignature(pkg: String): Boolean {
+        if (pkg == packageName) return true
+        if (packageManager.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH) {
+            return true
+        }
+        val allowlist = allowedCallerCertSha256
+        if (allowlist.isEmpty()) return false
+        val normalizedAllowlist = allowlist.map { it.replace(":", "").lowercase() }.toSet()
+        return try {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signingInfo = info.signingInfo ?: return false
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+            } else {
+                val info = packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+                info.signatures ?: return false
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            signatures.any { sig ->
+                val hex = digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+                hex in normalizedAllowlist
+            }
+        } catch (_: Throwable) {
+            false
         }
     }
 
