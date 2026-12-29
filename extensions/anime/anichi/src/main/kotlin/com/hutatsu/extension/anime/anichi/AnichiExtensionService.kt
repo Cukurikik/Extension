@@ -14,6 +14,7 @@ import com.hutatsu.extension.api.source.AnimeSource
 import com.hutatsu.extension.api.source.BaseSource
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.net.URLEncoder
 
@@ -35,6 +36,7 @@ class AnichiExtensionService : HutatsuExtensionService() {
             ExtensionCapability.SEARCH,
             ExtensionCapability.DETAILS,
             ExtensionCapability.EPISODES,
+            ExtensionCapability.VIDEO_SOURCES,
         ),
     )
 
@@ -126,9 +128,74 @@ private class AnichiSource(private val client: OkHttpClient) : AnimeSource {
         }.distinctBy { it.url }
     }
 
-    // Stream mapper endpoint (mapper.nekostream.site/api/mal/) returns 404; return empty honestly.
-    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> =
-        emptyList()
+    private fun fetchAjaxJson(url: String, referer: String): JSONObject? {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", referer)
+            .build()
+        return runCatching {
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) null else JSONObject(body)
+            }
+        }.getOrNull()
+    }
+
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> {
+        val target = url.ifBlank { if (episodeId.startsWith("http")) episodeId else "$BASE_URL$episodeId" }
+        val origin = Regex("""^(https?://[^/]+)""").find(target)?.groupValues?.get(1) ?: BASE_URL
+        val epNum = Regex("""/ep-([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+            .find(target)?.groupValues?.get(1) ?: "1"
+
+        val html = runCatching { fetchHtml(target) }.getOrNull() ?: return emptyList()
+        val mangaId = Regex("""data-manga-id=["']([0-9]+)["']""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1) ?: return emptyList()
+
+        val epJson = fetchAjaxJson("$origin/ajax/episode/list/$mangaId", target) ?: return emptyList()
+        val epHtml = epJson.optString("result")
+        if (epHtml.isBlank()) return emptyList()
+
+        val escapedNum = Regex.escape(epNum)
+        val serversToken = Regex("""data-num=["']$escapedNum["'][^>]*data-ids=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .find(epHtml)?.groupValues?.get(1)
+            ?: Regex("""data-ids=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(epHtml)?.groupValues?.get(1)
+            ?: return emptyList()
+
+        val srvJson = fetchAjaxJson(
+            "$origin/ajax/server/list?servers=${URLEncoder.encode(serversToken, "UTF-8")}",
+            target,
+        ) ?: return emptyList()
+        val srvHtml = srvJson.optString("result")
+        if (srvHtml.isBlank()) return emptyList()
+
+        val linkIds = Regex("""data-link-id=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(srvHtml)
+            .map { it.groupValues[1] }
+            .distinct()
+            .take(4)
+            .toList()
+        if (linkIds.isEmpty()) return emptyList()
+
+        val headers = mapOf("Referer" to "$origin/", "User-Agent" to USER_AGENT)
+        return linkIds.mapNotNull { linkId ->
+            val data = fetchAjaxJson(
+                "$origin/ajax/server?get=${URLEncoder.encode(linkId, "UTF-8")}",
+                target,
+            ) ?: return@mapNotNull null
+            val streamUrl = data.optJSONObject("result")?.optString("url").orEmpty()
+            if (streamUrl.isBlank()) return@mapNotNull null
+            VideoSourceItem(
+                url = streamUrl,
+                quality = "auto",
+                isHls = Regex("""\.m3u8(\?|$)""", RegexOption.IGNORE_CASE).containsMatchIn(streamUrl),
+                headers = headers,
+            )
+        }
+    }
 
     companion object {
         private const val BASE_URL = "https://anichi.cz"

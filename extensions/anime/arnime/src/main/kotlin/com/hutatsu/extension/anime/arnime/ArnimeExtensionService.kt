@@ -35,6 +35,7 @@ class ArnimeExtensionService : HutatsuExtensionService() {
             ExtensionCapability.SEARCH,
             ExtensionCapability.DETAILS,
             ExtensionCapability.EPISODES,
+            ExtensionCapability.VIDEO_SOURCES,
         ),
     )
 
@@ -126,9 +127,56 @@ private class ArnimeSource(private val client: OkHttpClient) : AnimeSource {
         }.distinctBy { it.url }
     }
 
-    // /watch/<slug> renders player client-side without SSR iframe/m3u8; return empty honestly.
-    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> =
-        emptyList()
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> {
+        val target = url.ifBlank { "$BASE_URL$episodeId" }
+        val html = fetchHtml(target)
+            .replace("\\\"", "\"")
+            .replace("\\u0026", "&", ignoreCase = true)
+            .replace("&amp;", "&")
+        val headers = mapOf("Referer" to "$BASE_URL/", "User-Agent" to USER_AGENT)
+        val out = mutableListOf<VideoSourceItem>()
+        val seen = mutableSetOf<String>()
+
+        val blockRegex = Regex(""""([A-Za-z0-9 _-]+)","type":"direct_video","sources":\[([^\]]+)]""")
+        val srcRegex = Regex(""""quality":"([^"]+)","url":"(https?://[^"]+)"""")
+        for (block in blockRegex.findAll(html)) {
+            val serverLabel = block.groupValues[1].trim()
+            val srcBlock = block.groupValues[2]
+            for (src in srcRegex.findAll(srcBlock)) {
+                val quality = src.groupValues[1]
+                val streamUrl = src.groupValues[2]
+                if (streamUrl.isBlank() || !seen.add(streamUrl)) continue
+                out.add(
+                    VideoSourceItem(
+                        url = streamUrl,
+                        quality = "$serverLabel $quality".trim(),
+                        isHls = false,
+                        headers = headers,
+                    ),
+                )
+            }
+        }
+
+        if (out.isEmpty()) {
+            val fallbackRegex = Regex("""(https?://cdn[^"'\s<>]+/storage/stream/[^"'\s<>]+)""")
+            val qRegex = Regex("""[?&]q=([^&]+)""")
+            for (match in fallbackRegex.findAll(html)) {
+                val streamUrl = match.groupValues[1]
+                if (!seen.add(streamUrl)) continue
+                val q = qRegex.find(streamUrl)?.groupValues?.get(1) ?: "auto"
+                out.add(
+                    VideoSourceItem(
+                        url = streamUrl,
+                        quality = "ARNIME $q",
+                        isHls = false,
+                        headers = headers,
+                    ),
+                )
+            }
+        }
+
+        return out
+    }
 
     companion object {
         private const val BASE_URL = "https://arnime.my.id"
