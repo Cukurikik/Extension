@@ -289,6 +289,16 @@ jobs:
           name: extension-apks
           path: repo-out/apk/*.apk
 
+      - name: Report secondary extensions/ APK modules (not published to Aniyomi index)
+        run: |
+          SEC_APKS=$(find extensions -path "*/build/outputs/apk/release/*.apk" 2>/dev/null | sort || true)
+          if [ -n "$SEC_APKS" ]; then
+            echo "::notice::Found secondary APK module(s) under extensions/ (excluded from Aniyomi src/ index.json):"
+            echo "$SEC_APKS" | sed 's/^/  - /'
+          else
+            echo "No release APKs found under extensions/."
+          fi
+
       - name: Publish to repo branch
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
