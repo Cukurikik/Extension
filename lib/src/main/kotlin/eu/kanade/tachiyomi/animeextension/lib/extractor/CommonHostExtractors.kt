@@ -1,25 +1,59 @@
 package eu.kanade.tachiyomi.animeextension.lib.extractor
 
+import eu.kanade.tachiyomi.animeextension.lib.CloudflareChallengeException
 import eu.kanade.tachiyomi.animeextension.lib.ExtensionUtils
+import id.cukurikik.core.extractor.CoreVideoExtractor
+import id.cukurikik.core.extractor.LiveHostExtractors
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import kotlin.random.Random
 
+private class CoreExtractorAdapter(
+    private val delegate: CoreVideoExtractor,
+) : VideoExtractor {
+    override fun canHandle(url: String): Boolean = delegate.canHandle(url)
+
+    override fun extract(
+        url: String,
+        referer: String,
+        client: OkHttpClient,
+        baseHeaders: Headers,
+    ): List<ExtractedStream> {
+        val result = delegate.extract(url, referer, client, baseHeaders)
+        if (result.streams.isNotEmpty()) {
+            return result.streams.map { stream ->
+                ExtractedStream(
+                    url = stream.url,
+                    quality = stream.quality,
+                    headers = stream.headers,
+                    subtitles = stream.subtitles.map { ExtractedSubtitle(it.url, it.language) },
+                )
+            }
+        }
+        val challenge = result.challenge
+        if (challenge != null && challenge.reason.contains("Cloudflare", ignoreCase = true)) {
+            throw CloudflareChallengeException(challenge.host, challenge.statusCode)
+        }
+        return emptyList()
+    }
+}
+
 /**
  * Reusable extractors for embed hosts commonly seen behind Indonesian & anime streaming sites.
  */
 object CommonHostExtractors {
-    fun defaultList(): List<VideoExtractor> = listOf(
-        StreamWishFamilyExtractor(),
-        FilemoonExtractor(),
-        DoodExtractor(),
-        MixdropExtractor(),
-        StreamtapeExtractor(),
-        VoeExtractor(),
-        LuluvdoExtractor(),
-    )
+    fun defaultList(): List<VideoExtractor> =
+        LiveHostExtractors.defaultList().map(::CoreExtractorAdapter) + listOf(
+            StreamWishFamilyExtractor(),
+            FilemoonExtractor(),
+            DoodExtractor(),
+            MixdropExtractor(),
+            StreamtapeExtractor(),
+            VoeExtractor(),
+            LuluvdoExtractor(),
+        )
 }
 
 class StreamWishFamilyExtractor : VideoExtractor {

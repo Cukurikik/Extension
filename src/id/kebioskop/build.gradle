@@ -2,7 +2,7 @@ ext {
     extName = 'BioskopKeren'
     pkgNameSuffix = 'id.kebioskop'
     extClass = 'Kebioskop'
-    extVersionCode = 4
+    extVersionCode = 5
     isNsfw = false
 }
 

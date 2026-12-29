@@ -57,7 +57,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :lib:testDebugUnitTest assembleRelease --stacktrace
+          ./gradlew :core:test :lib:testDebugUnitTest :media-runtime:testDebugUnitTest assembleRelease --stacktrace
 
       - name: Collect APKs, generate index/repo.json/icons, and validate manifests/APKs
         env:
@@ -292,6 +292,16 @@ jobs:
       - name: Publish to repo branch
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
+          if git ls-remote --exit-code --heads origin repo >/dev/null 2>&1; then
+            git fetch origin repo:repo-prev --depth=1
+            for f in mirrors.json health-report.json; do
+              if git show "repo-prev:$f" > "repo-out/$f" 2>/dev/null; then
+                echo "Preserved existing $f from repo branch."
+              else
+                rm -f "repo-out/$f"
+              fi
+            done
+          fi
           cd repo-out
           git init -b repo
           git config user.name "github-actions[bot]"

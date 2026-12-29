@@ -2,7 +2,7 @@ ext {
     extName = 'Yomi'
     pkgNameSuffix = 'en.yomi'
     extClass = 'Yomi'
-    extVersionCode = 4
+    extVersionCode = 5
     isNsfw = false
 }
 

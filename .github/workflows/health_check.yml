@@ -1,0 +1,249 @@
+name: Daily Mirror Health Check
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-mirrors:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Probe all sources & rotate healthy mirrors
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, re, urllib.request, urllib.error
+
+          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+          CF_MARKERS = [
+              "just a moment...",
+              "checking your browser",
+              "cf-chl-bypass",
+              "attention required! | cloudflare",
+              "_cf_chl_opt",
+              "turnstile",
+              "ddos-guard",
+          ]
+
+          SOURCES = [
+              {
+                  "id": "rebahinlk21",
+                  "default": "https://rebahinlk21.lol",
+                  "probe_path": "/wp-json/wp/v2/posts?per_page=5",
+                  "mirrors": ["https://rebahinlk21.lol"],
+                  "kind": "json_array",
+              },
+              {
+                  "id": "muvipro",
+                  "default": "https://filmlayarkaca21.xyz",
+                  "probe_path": "/",
+                  "mirrors": [
+                      "https://filmlayarkaca21.xyz",
+                      "https://indoxxidlix.global",
+                      "https://lk21layarkaca21film.live",
+                      "https://idlix.casa",
+                      "https://klikxxi.stream",
+                  ],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*item-infinite[^"]*"',
+              },
+              {
+                  "id": "kebioskop",
+                  "default": "https://bioskopkeren.top",
+                  "probe_path": "/",
+                  "mirrors": ["https://bioskopkeren.top"],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*bk-kartu[^"]*"',
+              },
+              {
+                  "id": "drakor",
+                  "default": "https://drakorid.to",
+                  "probe_path": "/trending.html",
+                  "mirrors": ["https://drakorid.to"],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*trending-card[^"]*"',
+              },
+              {
+                  "id": "nontonanimeid",
+                  "default": "https://nontonanime.id",
+                  "probe_path": "/trending",
+                  "mirrors": ["https://nontonanime.id"],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*trending-styled-card-wrapper[^"]*"',
+              },
+              {
+                  "id": "yomi",
+                  "default": "https://yomi.to",
+                  "api_base": "https://api.tenrai.org/v1",
+                  "probe_url": "https://api.tenrai.org/v1/top/anime?page=1&limit=5",
+                  "mirrors": ["https://yomi.to"],
+                  "kind": "json_data",
+              },
+              {
+                  "id": "nineanime",
+                  "default": "https://9anime.ke",
+                  "probe_path": "/statuses/ongoing/?page=1",
+                  "mirrors": ["https://9anime.ke"],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*(?:flw-item|anime-card|film-poster)[^"]*"',
+              },
+              {
+                  "id": "aniwatch",
+                  "default": "https://aniwatchtv.ws",
+                  "probe_path": "/most-popular?page=1",
+                  "mirrors": ["https://aniwatchtv.ws"],
+                  "kind": "html",
+                  "card_regex": r'class="[^"]*flw-item[^"]*"',
+              },
+          ]
+
+          def probe_url(url, spec):
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "User-Agent": UA,
+                      "Accept": "application/json,text/html,*/*;q=0.8",
+                      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+                  },
+              )
+              code = 0
+              body = ""
+              cf_mitigated = ""
+              err = None
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      code = r.getcode()
+                      cf_mitigated = r.headers.get("cf-mitigated", "")
+                      body = r.read(262144).decode("utf-8", errors="replace")
+              except urllib.error.HTTPError as e:
+                  code = e.code
+                  cf_mitigated = e.headers.get("cf-mitigated", "") if e.headers else ""
+                  try:
+                      body = e.read(16384).decode("utf-8", errors="replace")
+                  except Exception:
+                      body = ""
+                  err = f"HTTP {code}"
+              except Exception as e:
+                  err = str(e)
+
+              lower = body[:8192].lower()
+              is_cf = cf_mitigated.lower() == "challenge" or (
+                  code in (403, 429, 503) and any(m in lower for m in CF_MARKERS)
+              )
+
+              count = 0
+              if 200 <= code < 300 and not is_cf:
+                  kind = spec["kind"]
+                  if kind == "json_array":
+                      try:
+                          parsed = json.loads(body)
+                          count = len(parsed) if isinstance(parsed, list) else 0
+                      except Exception:
+                          err = "invalid json array"
+                  elif kind == "json_data":
+                      try:
+                          parsed = json.loads(body)
+                          data = parsed.get("data", []) if isinstance(parsed, dict) else []
+                          count = len(data) if isinstance(data, list) else 0
+                      except Exception:
+                          err = "invalid json data"
+                  else:
+                      count = len(re.findall(spec["card_regex"], body, re.I))
+
+              healthy = 200 <= code < 300 and not is_cf and count > 0 and err is None
+              return {
+                  "url": url,
+                  "http_code": code,
+                  "card_count": count,
+                  "is_challenge": is_cf,
+                  "healthy": healthy,
+                  "error": "cloudflare_challenge" if is_cf else err,
+              }
+
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          manifest_sources = {}
+          report_rows = []
+
+          for spec in SOURCES:
+              sid = spec["id"]
+              candidates = list(dict.fromkeys([spec["default"]] + spec.get("mirrors", [])))
+              checks = []
+              healthy_bases = []
+              for base in candidates:
+                  target = spec.get("probe_url") or (base.rstrip("/") + spec["probe_path"])
+                  res = probe_url(target, spec)
+                  res["base"] = base
+                  checks.append(res)
+                  if res["healthy"]:
+                      healthy_bases.append(base)
+
+              chosen_primary = healthy_bases[0] if healthy_bases else spec["default"]
+              best_check = next((c for c in checks if c["base"] == chosen_primary), checks[0])
+              status = "ok" if best_check["healthy"] else ("challenge" if best_check["is_challenge"] else "down")
+
+              entry = {
+                  "primary": chosen_primary,
+                  "mirrors": healthy_bases + [b for b in candidates if b not in healthy_bases],
+                  "status": status,
+                  "http_code": best_check["http_code"],
+                  "card_count": best_check["card_count"],
+                  "last_checked_at": now,
+              }
+              if spec.get("api_base"):
+                  entry["api_base"] = spec["api_base"]
+              if best_check["error"]:
+                  entry["last_error"] = best_check["error"]
+              manifest_sources[sid] = entry
+              report_rows.append({"id": sid, **entry, "checks": checks})
+              print(f"[{sid}] status={status} primary={chosen_primary} code={best_check['http_code']} cards={best_check['card_count']} err={best_check['error']}")
+
+          os.makedirs("out_health", exist_ok=True)
+          with open("out_health/mirrors.json", "w", encoding="utf-8") as f:
+              json.dump({"version": 1, "generated_at": now, "sources": manifest_sources}, f, indent=2)
+              f.write("\n")
+          with open("out_health/health-report.json", "w", encoding="utf-8") as f:
+              json.dump({"generated_at": now, "sources": report_rows}, f, indent=2)
+              f.write("\n")
+          PY
+
+      - name: Publish mirrors.json safely to repo branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin repo >/dev/null 2>&1; then
+            git fetch origin repo:repo
+            git worktree add repo-worktree repo
+          else
+            git worktree add --detach repo-worktree
+            git -C repo-worktree checkout --orphan repo
+            git -C repo-worktree rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          # Only update mirrors.json and health-report.json; preserve apk/, icon/, index*.json, and repo.json!
+          cp out_health/mirrors.json repo-worktree/mirrors.json
+          cp out_health/health-report.json repo-worktree/health-report.json
+
+          if [ -n "$(git -C repo-worktree status --porcelain)" ]; then
+            git -C repo-worktree add mirrors.json health-report.json
+            git -C repo-worktree commit -m "chore: daily mirror health check"
+            git -C repo-worktree push origin repo
+          else
+            echo "No changes to mirrors.json"
+          fi
+          git worktree remove --force repo-worktree

@@ -30,6 +30,12 @@ android {
 }
 
 dependencies {
+    api(project(":core")) {
+        exclude group: "org.jetbrains.kotlin"
+        exclude group: "org.jetbrains.kotlinx"
+        exclude group: "org.jsoup"
+        exclude group: "com.squareup.okhttp3"
+    }
     compileOnly "com.github.aniyomiorg:extensions-lib:14"
     compileOnly "uy.kohesive.injekt:injekt-core:1.16.1"
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"

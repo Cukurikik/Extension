@@ -2,7 +2,7 @@ ext {
     extName = 'Rebahin LK21'
     pkgNameSuffix = 'id.rebahinlk21'
     extClass = 'RebahinLK21'
-    extVersionCode = 4
+    extVersionCode = 5
     isNsfw = false
 }
 

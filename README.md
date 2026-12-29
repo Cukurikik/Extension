@@ -6,14 +6,14 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** khusus untuk **Ani
 
 | Module | Nama | Bahasa | Base URL Default | Versi & Fitur Produksi |
 |---|---|---|---|---|
-| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | `v14.4`: WP REST filter + sort filter + mirror kustom + rate limit/retry/Cloudflare + diagnostik host |
-| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | `v14.4`: AJAX tab `idmuvi-core` + 5 preset mirror + mirror kustom + filter genre/urutan |
-| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | `v14.4`: Multi-server `data-embed` + filter genre/urutan + mirror kustom + diagnostik host |
-| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | `v14.4`: Endpoint live `/trending.html` & `/list/$page` + filter + episode fallback + mirror kustom |
-| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | `v14.4`: Endpoint live `/trending` & `/` + decode `/stream/v2/` + filter + mirror kustom |
-| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | `v14.4`: Backend JSON API live `api.tenrai.org/v1` + episode `/watch/<malId>/<ep>` |
-| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | `v14.4`: Endpoint live `/statuses/ongoing/` & `/page/$page` + decode `/stream/embed/` |
-| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | `v14.4`: Selektor live `div.flw-item` + paginasi + filter browse + mirror kustom + diagnostik host |
+| `:src:id:rebahinlk21` | **Rebahin LK21** | `id` | `https://rebahinlk21.lol` | `v14.5`: WP REST filter + extractor `Morencius` + mirror kustom + rate limit/retry/Cloudflare |
+| `:src:id:muvipro` | **Muvipro Film** | `id` | `https://filmlayarkaca21.xyz` | `v14.5`: AJAX `idmuvi-core` + 5 preset mirror + extractor `Byse` SPA + mirror kustom |
+| `:src:id:kebioskop` | **BioskopKeren** | `id` | `https://bioskopkeren.top` | `v14.5`: Multi-server `data-embed` + extractor `Puterin` AES-256-GCM + mirror kustom |
+| `:src:id:drakor` | **Drakor ID** | `id` | `https://drakorid.to` | `v14.5`: Endpoint live `/trending.html` & `/list/$page` + filter + mirror kustom |
+| `:src:id:nontonanimeid` | **NontonAnimeID** | `id` | `https://nontonanime.id` | `v14.5`: Endpoint live `/trending` & `/` + decode `/stream/v2/` + mirror kustom |
+| `:src:en:yomi` | **Yomi** | `en` | `https://yomi.to` | `v14.5`: Backend JSON API live `api.tenrai.org/v1` + episode `/watch/<malId>/<ep>` |
+| `:src:en:nineanime` | **9anime** | `en` | `https://9anime.ke` | `v14.5`: Endpoint live `/statuses/ongoing/` & `/page/$page` + decode `/stream/embed/` |
+| `:src:en:aniwatch` | **AniWatch** | `en` | `https://aniwatchtv.ws` | `v14.5`: Selektor live `div.flw-item` + paginasi + filter browse + mirror kustom |
 
 > **Catatan:** Seluruh ekstensi kini dilengkapi `network.client` (dengan dukungan Cloudflare bawaan), `rateLimit(3 req/detik)`, timeout, retry otomatis (`429/502/503/504`), deteksi tantangan Cloudflare (pesan error mengarahkan ke WebView), dan **Custom Base URL (Mirror)** di pengaturan ekstensi Aniyomi. Pada branch `main`, CI **mewajibkan** secret keystore rilis dan memvalidasi otomatis manifest, APK, serta `index.json` sebelum publish.
 
@@ -22,8 +22,17 @@ Repository ekstensi berbasis **Kotlin + Gradle multi-module** khusus untuk **Ani
 ```text
 Extension/
 ├── .github/workflows/
-│   └── build_push.yml        # Build APK, jalankan unit test, & buat index.json / index.min.json
-├── lib/                      # Modul bersama: base source, Cloudflare client, parser WP, & extractor video
+│   ├── build_push.yml        # Build APK, jalankan unit test, & buat repo.json / index*.json
+│   └── health_check.yml      # Cek kesehatan domain harian & rotasi mirrors.json di branch repo
+├── core/                     # Engine Kotlin/JVM murni (tanpa Android/Aniyomi SDK)
+│   └── src/
+│       ├── main/kotlin/...   # Model netral, MirrorRegistry, NetworkHardening, Morencius/Puterin/Byse extractors
+│       └── test/kotlin/...   # Unit test JVM (MirrorRegistry, AES-256-GCM key exchange, Byse fallback)
+├── media-runtime/            # Library Android Media3 (ExoPlayer HLS, WebView anti-CF, unduhan offline & antrean)
+│   └── src/
+│       ├── main/kotlin/...   # Media3PlayerController, PlaybackQueueController, OfflineDownloadController, WebViewStreamResolver
+│       └── test/kotlin/...   # Unit test JVM antrean lokal-first, mapping status download, & filter WebView
+├── lib/                      # Adapter Aniyomi yang memakai :core + extractor umum & parser WP
 │   └── src/
 │       ├── main/kotlin/...   # BaseAnimeSource, ExtensionUtils, WpPostsParser, JsUnpacker, Extractors
 │       └── test/kotlin/...   # Unit test JVM (ID Aniyomi, parser WP, pipeline extractor + MockWebServer)
@@ -68,7 +77,7 @@ Jika secret belum diset (misalnya pada PR dari fork atau build lokal), build oto
 Gunakan Gradle wrapper yang sudah tersedia:
 
 ```bash
-./gradlew :lib:testDebugUnitTest assembleRelease
+./gradlew :core:test :lib:testDebugUnitTest :media-runtime:testDebugUnitTest assembleRelease
 ```
 
 Hasil APK berada di `src/<lang>/<module>/build/outputs/apk/release/aniyomi-<lang>.<module>-v14.<version>-release.apk`.
