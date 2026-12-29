@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "status": "draft-non-published",
+  "note": "Experimental secondary extension APKs using IHutatsuExtensionService. Do NOT merge into the primary Aniyomi src/ index.json.",
+  "extensions": [
+    {
+      "id": "xcomic",
+      "module": ":extensions:manga:xcomic",
+      "type": "manga",
+      "lang": "id",
+      "serviceAction": "com.hutatsu.extension.action.BIND_SERVICE"
+    },
+    {
+      "id": "nontonanimeid-my",
+      "module": ":extensions:anime:nontonanimeid-my",
+      "type": "anime",
+      "lang": "id",
+      "serviceAction": "com.hutatsu.extension.action.BIND_SERVICE"
+    },
+    {
+      "id": "kitanonton",
+      "module": ":extensions:movie:kitanonton",
+      "type": "movie",
+      "lang": "id",
+      "serviceAction": "com.hutatsu.extension.action.BIND_SERVICE"
+    },
+    {
+      "id": "donghuanation",
+      "module": ":extensions:anime:donghuanation",
+      "type": "anime",
+      "lang": "id",
+      "serviceAction": "com.hutatsu.extension.action.BIND_SERVICE"
+    }
+  ]
+}
