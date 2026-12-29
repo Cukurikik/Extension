@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Hutatsu Extension - KitaNonton">
+
+        <meta-data android:name="hutatsu.extension.api_version" android:value="1" />
+        <meta-data android:name="hutatsu.extension.id" android:value="kitanonton" />
+        <meta-data android:name="hutatsu.extension.category" android:value="MOVIE" />
+        <meta-data android:name="hutatsu.extension.lang" android:value="id" />
+        <meta-data android:name="hutatsu.extension.nsfw" android:value="false" />
+
+        <service
+            android:name=".KitaNontonExtensionService"
+            android:exported="true"
+            android:process=":ext">
+            <intent-filter>
+                <action android:name="com.hutatsu.extension.BIND_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
