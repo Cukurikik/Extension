@@ -30,6 +30,27 @@
       "type": "anime",
       "lang": "id",
       "serviceAction": "com.hutatsu.extension.action.BIND_SERVICE"
+    },
+    {
+      "id": "anichi",
+      "module": ":extensions:anime:anichi",
+      "type": "anime",
+      "lang": "en",
+      "serviceAction": "com.hutatsu.extension.BIND_SERVICE"
+    },
+    {
+      "id": "arnime",
+      "module": ":extensions:anime:arnime",
+      "type": "anime",
+      "lang": "id",
+      "serviceAction": "com.hutatsu.extension.BIND_SERVICE"
+    },
+    {
+      "id": "anidream",
+      "module": ":extensions:anime:anidream",
+      "type": "anime",
+      "lang": "en",
+      "serviceAction": "com.hutatsu.extension.BIND_SERVICE"
     }
   ]
 }
