@@ -129,7 +129,7 @@ private class WibustreamSource(private val client: OkHttpClient) : AnimeSource {
             .mapIndexed { index, el ->
                 val href = el.absUrl("href")
                 val text = el.text().trim().ifBlank { "Episode ${index + 1}" }
-                val num = NUMBER_REGEX.find(text)?.value?.toFloatOrNull() ?: (index + 1).toFloat()
+                val num = NUMBER_REGEX.find(text)?.value?.toDoubleOrNull() ?: (index + 1).toDouble()
                 EpisodeItem(
                     id = href.removePrefix(BASE_URL).trim('/'),
                     number = num,
@@ -158,7 +158,7 @@ private class WibustreamSource(private val client: OkHttpClient) : AnimeSource {
                         VideoSourceItem(
                             url = streamUrl,
                             quality = qualityFromItag(itag),
-                            container = "mp4",
+                            isHls = false,
                             headers = mapOf("Referer" to "https://www.blogger.com/"),
                         ),
                     )
