@@ -94,14 +94,13 @@ private class TutturuNimeSource(private val client: OkHttpClient) : AnimeSource 
             title = title,
             url = url,
             coverUrl = cover,
-            type = "anime",
         )
     }
 
-    override fun getPopular(page: Int): PagedResult<MediaSummary> {
+    override suspend fun getPopular(page: Int): PagedResult<MediaSummary> {
         val path = if (page > 1) "/page/$page" else "/"
-        val nd = parseNextData(fetchHtml("$BASE_URL$path")) ?: return PagedResult(emptyList(), false)
-        val data = nd.optJSONObject("props")?.optJSONObject("pageProps")?.optJSONObject("data") ?: return PagedResult(emptyList(), false)
+        val nd = parseNextData(fetchHtml("$BASE_URL$path")) ?: return PagedResult(emptyList(), page, false)
+        val data = nd.optJSONObject("props")?.optJSONObject("pageProps")?.optJSONObject("data") ?: return PagedResult(emptyList(), page, false)
         val ongoing = data.optJSONArray("ongoing") ?: JSONArray()
         val rekomen = data.optJSONArray("rekomen") ?: JSONArray()
         val seen = mutableSetOf<String>()
@@ -113,15 +112,19 @@ private class TutturuNimeSource(private val client: OkHttpClient) : AnimeSource 
                 if (seen.add(item.id)) items.add(item)
             }
         }
-        return PagedResult(items = items, hasNextPage = items.isNotEmpty())
+        return PagedResult(items = items, page = page, hasNextPage = items.isNotEmpty())
     }
 
-    override fun search(query: String, page: Int): PagedResult<MediaSummary> {
+    override suspend fun search(
+        query: String,
+        page: Int,
+        filters: Map<String, String>,
+    ): PagedResult<MediaSummary> {
         val q = query.trim()
-        if (q.isEmpty()) return PagedResult(emptyList(), false)
+        if (q.isEmpty()) return PagedResult(emptyList(), page, false)
         val enc = URLEncoder.encode(q, "UTF-8")
-        val nd = parseNextData(fetchHtml("$BASE_URL/search/$enc")) ?: return PagedResult(emptyList(), false)
-        val pp = nd.optJSONObject("props")?.optJSONObject("pageProps") ?: return PagedResult(emptyList(), false)
+        val nd = parseNextData(fetchHtml("$BASE_URL/search/$enc")) ?: return PagedResult(emptyList(), page, false)
+        val pp = nd.optJSONObject("props")?.optJSONObject("pageProps") ?: return PagedResult(emptyList(), page, false)
         val list = pp.optJSONArray("data")
             ?: pp.optJSONArray("results")
             ?: pp.optJSONArray("search")
@@ -135,10 +138,10 @@ private class TutturuNimeSource(private val client: OkHttpClient) : AnimeSource 
                 normalizeItem(obj)?.let(::add)
             }
         }
-        return PagedResult(items = items, hasNextPage = false)
+        return PagedResult(items = items, page = page, hasNextPage = false)
     }
 
-    override fun getDetails(url: String): MediaDetails {
+    override suspend fun getDetails(itemId: String, url: String): MediaDetails {
         val fullUrl = if (url.startsWith("http")) url else slugToAnimeUrl(url)
         val nd = parseNextData(fetchHtml(fullUrl))
         val pp = nd?.optJSONObject("props")?.optJSONObject("pageProps")
@@ -166,18 +169,17 @@ private class TutturuNimeSource(private val client: OkHttpClient) : AnimeSource 
         }
         return MediaDetails(
             sourceId = info.id,
-            id = fullUrl.removePrefix(BASE_URL).trim('/'),
+            id = itemId.ifBlank { fullUrl.removePrefix(BASE_URL).trim('/') },
             title = title,
             url = fullUrl,
             coverUrl = cover,
             description = desc,
             status = status,
             genres = genres,
-            type = "anime",
         )
     }
 
-    override fun getEpisodes(url: String): List<EpisodeItem> {
+    override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> {
         val fullUrl = if (url.startsWith("http")) url else slugToAnimeUrl(url)
         val nd = parseNextData(fetchHtml(fullUrl)) ?: return emptyList()
         val pp = nd.optJSONObject("props")?.optJSONObject("pageProps") ?: return emptyList()
@@ -206,7 +208,7 @@ private class TutturuNimeSource(private val client: OkHttpClient) : AnimeSource 
         return out
     }
 
-    override fun getVideoSources(episodeUrl: String): List<VideoSourceItem> = emptyList()
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> = emptyList()
 
     private companion object {
         const val BASE_URL = "https://tutturunime.my.id"
