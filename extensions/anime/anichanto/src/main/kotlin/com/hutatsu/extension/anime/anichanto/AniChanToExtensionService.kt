@@ -56,7 +56,8 @@ private class AniChanToSource(private val client: OkHttpClient) : AnimeSource {
         val out = mutableListOf<MediaSummary>()
         for (i in 0 until arr.length()) {
             val it = arr.optJSONObject(i) ?: continue
-            val id = it.optString("id").ifBlank { continue }
+            val id = it.optString("id")
+            if (id.isBlank()) continue
             val title = it.optString("title")
                 .ifBlank { it.optString("titleRomaji") }
                 .ifBlank { it.optString("titleNative") }

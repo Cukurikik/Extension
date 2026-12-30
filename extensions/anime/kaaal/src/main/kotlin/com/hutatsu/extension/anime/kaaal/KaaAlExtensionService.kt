@@ -59,7 +59,8 @@ private class KaaAlSource(private val client: OkHttpClient) : AnimeSource {
         val out = mutableListOf<MediaSummary>()
         for (i in 0 until arr.length()) {
             val it = arr.optJSONObject(i) ?: continue
-            val slug = it.optString("slug").ifBlank { continue }
+            val slug = it.optString("slug")
+            if (slug.isBlank()) continue
             val title = it.optString("title")
                 .ifBlank { it.optString("title_en") }
                 .ifBlank { slug.replace('-', ' ') }
