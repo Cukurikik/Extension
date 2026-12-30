@@ -15,6 +15,7 @@ import com.hutatsu.extension.api.source.BaseSource
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.net.URLEncoder
 
 class AniChanToExtensionService : HutatsuExtensionService() {
@@ -25,11 +26,11 @@ class AniChanToExtensionService : HutatsuExtensionService() {
         id = "anichanto",
         name = "AniChan (to)",
         packageName = packageName,
-        versionName = "1.0.0",
-        versionCode = 1L,
+        versionName = "1.1.0",
+        versionCode = 2L,
         category = ExtensionCategory.ANIME,
         language = "en",
-        description = "AniChan (anichan.to) Next.js catalog/search JSON API provider",
+        description = "AniChan (anichan.to) Next.js catalog/search JSON API & SSR details provider",
         capabilities = setOf(
             ExtensionCapability.POPULAR,
             ExtensionCapability.SEARCH,
@@ -99,16 +100,32 @@ private class AniChanToSource(private val client: OkHttpClient) : AnimeSource {
         }
     }
 
-    override suspend fun getDetails(itemId: String, url: String): MediaDetails = MediaDetails(
-        sourceId = info.id,
-        id = itemId.ifBlank { url.removePrefix("$BASE_URL/anime/").trim('/') },
-        title = "Anime $itemId",
-        url = url.ifBlank { "$BASE_URL/anime/$itemId" },
-        coverUrl = null,
-        description = null,
-        status = null,
-        genres = emptyList(),
-    )
+    override suspend fun getDetails(itemId: String, url: String): MediaDetails {
+        val id = itemId.ifBlank { url.removePrefix("$BASE_URL/anime/").trim('/') }
+        val fullUrl = url.ifBlank { "$BASE_URL/anime/$id" }
+        val req = Request.Builder()
+            .url(fullUrl)
+            .header("User-Agent", USER_AGENT)
+            .header("Referer", "$BASE_URL/")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) error("AniChan (to) HTTP ${resp.code}")
+            val doc = Jsoup.parse(resp.body?.string().orEmpty(), BASE_URL)
+            val title = doc.selectFirst("h1")?.text()?.trim().orEmpty().ifBlank { "Anime $id" }
+            val cover = doc.selectFirst("meta[property=og:image]")?.attr("content")?.takeIf { it.isNotBlank() }
+            val desc = doc.selectFirst("meta[name=description]")?.attr("content")?.trim()?.ifBlank { null }
+            return MediaDetails(
+                sourceId = info.id,
+                id = id,
+                title = title,
+                url = fullUrl,
+                coverUrl = cover,
+                description = desc,
+                status = null,
+                genres = emptyList(),
+            )
+        }
+    }
 
     override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> = emptyList()
 
