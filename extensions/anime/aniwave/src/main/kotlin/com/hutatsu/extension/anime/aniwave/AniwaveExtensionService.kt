@@ -35,6 +35,7 @@ class AniwaveExtensionService : HutatsuExtensionService() {
             ExtensionCapability.SEARCH,
             ExtensionCapability.DETAILS,
             ExtensionCapability.EPISODES,
+            ExtensionCapability.VIDEO_SOURCES,
         ),
     )
 
@@ -143,8 +144,84 @@ private class AniwaveSource(private val client: OkHttpClient) : AnimeSource {
         }.sortedBy { it.number ?: Double.MAX_VALUE }
     }
 
-    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> =
-        emptyList()
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> {
+        val fullUrl = if (url.startsWith("http")) url else "$BASE_URL/${url.trimStart('/')}"
+        val html = fetchHtml(fullUrl)
+        val doc = Jsoup.parse(html, BASE_URL)
+        val embedUrls = linkedSetOf<String>()
+        doc.select("iframe[src]").forEach { el ->
+            val src = el.attr("src").trim()
+            if (src.startsWith("http")) embedUrls.add(src)
+        }
+        val srcRe = Regex("""src=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+        doc.select("option[value]").forEach { el ->
+            val value = el.attr("value").trim()
+            if (value.startsWith("http")) {
+                embedUrls.add(value)
+            } else if (value.length > 16) {
+                runCatching {
+                    val decoded = String(android.util.Base64.decode(value, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                    srcRe.find(decoded)?.groupValues?.get(1)?.let { embedUrls.add(it) }
+                }
+            }
+        }
+        val out = mutableListOf<VideoSourceItem>()
+        val seenUrls = mutableSetOf<String>()
+        embedUrls.filter { it.contains("blogger.com/video.g", ignoreCase = true) }.forEach { embedUrl ->
+            runCatching { fetchHtml(embedUrl, referer = "$BASE_URL/") }.getOrNull()?.let { embedHtml ->
+                val decoded = unescapeBlogger(embedHtml)
+                val itagRe = Regex(""""itag"\s*:\s*(\d+)\s*,\s*"url"\s*:\s*"(https?://[^"]+googlevideo\.com/videoplayback[^"]+)"""", RegexOption.IGNORE_CASE)
+                itagRe.findAll(decoded).forEach { m ->
+                    val videoUrl = m.groupValues[2]
+                    if (seenUrls.add(videoUrl)) {
+                        out.add(
+                            VideoSourceItem(
+                                url = videoUrl,
+                                quality = qualityFromItag(m.groupValues[1]),
+                                isHls = false,
+                                headers = mapOf("Referer" to "https://www.blogger.com/"),
+                            ),
+                        )
+                    }
+                }
+                if (out.isEmpty()) {
+                    val urlRe = Regex(""""(https?://[^"]+googlevideo\.com/videoplayback[^"]+)"""", RegexOption.IGNORE_CASE)
+                    urlRe.findAll(decoded).forEach { m ->
+                        val videoUrl = m.groupValues[1]
+                        if (seenUrls.add(videoUrl)) {
+                            out.add(
+                                VideoSourceItem(
+                                    url = videoUrl,
+                                    quality = "auto",
+                                    isHls = false,
+                                    headers = mapOf("Referer" to "https://www.blogger.com/"),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun unescapeBlogger(s: String): String = s
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace(Regex("""\\u003d""", RegexOption.IGNORE_CASE), "=")
+        .replace(Regex("""\\u0026""", RegexOption.IGNORE_CASE), "&")
+        .replace(Regex("""\\u003c""", RegexOption.IGNORE_CASE), "<")
+        .replace(Regex("""\\u003e""", RegexOption.IGNORE_CASE), ">")
+        .replace("\\/", "/")
+        .replace("\\\"", "\"")
+
+    private fun qualityFromItag(itag: String): String = when (itag.toIntOrNull()) {
+        18 -> "360p"
+        22 -> "720p"
+        37 -> "1080p"
+        59, 78 -> "480p"
+        else -> "auto"
+    }
 
     private companion object {
         const val BASE_URL = "https://aniwave.si"
