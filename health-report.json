@@ -1,0 +1,222 @@
+{
+  "generated_at": "2026-12-30T10:00:31Z",
+  "sources": [
+    {
+      "id": "rebahinlk21",
+      "primary": "https://rebahinlk21.lol",
+      "mirrors": [
+        "https://rebahinlk21.lol"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 5,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://rebahinlk21.lol/wp-json/wp/v2/posts?per_page=5",
+          "http_code": 200,
+          "card_count": 5,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://rebahinlk21.lol"
+        }
+      ]
+    },
+    {
+      "id": "muvipro",
+      "primary": "https://filmlayarkaca21.xyz",
+      "mirrors": [
+        "https://filmlayarkaca21.xyz",
+        "https://indoxxidlix.global",
+        "https://lk21layarkaca21film.live",
+        "https://idlix.casa",
+        "https://klikxxi.stream"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 15,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://filmlayarkaca21.xyz/",
+          "http_code": 200,
+          "card_count": 15,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://filmlayarkaca21.xyz"
+        },
+        {
+          "url": "https://indoxxidlix.global/",
+          "http_code": 200,
+          "card_count": 15,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://indoxxidlix.global"
+        },
+        {
+          "url": "https://lk21layarkaca21film.live/",
+          "http_code": 200,
+          "card_count": 15,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://lk21layarkaca21film.live"
+        },
+        {
+          "url": "https://idlix.casa/",
+          "http_code": 200,
+          "card_count": 0,
+          "is_challenge": false,
+          "healthy": false,
+          "error": null,
+          "base": "https://idlix.casa"
+        },
+        {
+          "url": "https://klikxxi.stream/",
+          "http_code": 200,
+          "card_count": 0,
+          "is_challenge": false,
+          "healthy": false,
+          "error": null,
+          "base": "https://klikxxi.stream"
+        }
+      ]
+    },
+    {
+      "id": "kebioskop",
+      "primary": "https://bioskopkeren.top",
+      "mirrors": [
+        "https://bioskopkeren.top"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 240,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://bioskopkeren.top/",
+          "http_code": 200,
+          "card_count": 240,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://bioskopkeren.top"
+        }
+      ]
+    },
+    {
+      "id": "drakor",
+      "primary": "https://drakorid.to",
+      "mirrors": [
+        "https://drakorid.to"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 450,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://drakorid.to/trending.html",
+          "http_code": 200,
+          "card_count": 450,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://drakorid.to"
+        }
+      ]
+    },
+    {
+      "id": "nontonanimeid",
+      "primary": "https://nontonanime.id",
+      "mirrors": [
+        "https://nontonanime.id"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 12,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://nontonanime.id/trending",
+          "http_code": 200,
+          "card_count": 12,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://nontonanime.id"
+        }
+      ]
+    },
+    {
+      "id": "yomi",
+      "primary": "https://yomi.to",
+      "mirrors": [
+        "https://yomi.to"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 5,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "api_base": "https://api.tenrai.org/v1",
+      "checks": [
+        {
+          "url": "https://api.tenrai.org/v1/top/anime?page=1&limit=5",
+          "http_code": 200,
+          "card_count": 5,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://yomi.to"
+        }
+      ]
+    },
+    {
+      "id": "nineanime",
+      "primary": "https://9anime.ke",
+      "mirrors": [
+        "https://9anime.ke"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 24,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://9anime.ke/statuses/ongoing/?page=1",
+          "http_code": 200,
+          "card_count": 24,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://9anime.ke"
+        }
+      ]
+    },
+    {
+      "id": "aniwatch",
+      "primary": "https://aniwatchtv.ws",
+      "mirrors": [
+        "https://aniwatchtv.ws"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 30,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "checks": [
+        {
+          "url": "https://aniwatchtv.ws/most-popular?page=1",
+          "http_code": 200,
+          "card_count": 30,
+          "is_challenge": false,
+          "healthy": true,
+          "error": null,
+          "base": "https://aniwatchtv.ws"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-30T10:00:31Z",
+  "sources": {
+    "rebahinlk21": {
+      "primary": "https://rebahinlk21.lol",
+      "mirrors": [
+        "https://rebahinlk21.lol"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 5,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "muvipro": {
+      "primary": "https://filmlayarkaca21.xyz",
+      "mirrors": [
+        "https://filmlayarkaca21.xyz",
+        "https://indoxxidlix.global",
+        "https://lk21layarkaca21film.live",
+        "https://idlix.casa",
+        "https://klikxxi.stream"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 15,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "kebioskop": {
+      "primary": "https://bioskopkeren.top",
+      "mirrors": [
+        "https://bioskopkeren.top"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 240,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "drakor": {
+      "primary": "https://drakorid.to",
+      "mirrors": [
+        "https://drakorid.to"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 450,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "nontonanimeid": {
+      "primary": "https://nontonanime.id",
+      "mirrors": [
+        "https://nontonanime.id"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 12,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "yomi": {
+      "primary": "https://yomi.to",
+      "mirrors": [
+        "https://yomi.to"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 5,
+      "last_checked_at": "2026-12-30T10:00:31Z",
+      "api_base": "https://api.tenrai.org/v1"
+    },
+    "nineanime": {
+      "primary": "https://9anime.ke",
+      "mirrors": [
+        "https://9anime.ke"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 24,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    },
+    "aniwatch": {
+      "primary": "https://aniwatchtv.ws",
+      "mirrors": [
+        "https://aniwatchtv.ws"
+      ],
+      "status": "ok",
+      "http_code": 200,
+      "card_count": 30,
+      "last_checked_at": "2026-12-30T10:00:31Z"
+    }
+  }
+}
