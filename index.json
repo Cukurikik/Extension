@@ -1,0 +1,146 @@
+[
+  {
+    "name": "Aniyomi: AniWatch",
+    "pkg": "eu.kanade.tachiyomi.animeextension.en.aniwatch",
+    "apk": "aniyomi-en.aniwatch-v14.5-release.apk",
+    "lang": "en",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "AniWatch",
+        "lang": "en",
+        "id": "8875918538894472758",
+        "baseUrl": "https://aniwatchtv.ws"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: 9anime",
+    "pkg": "eu.kanade.tachiyomi.animeextension.en.nineanime",
+    "apk": "aniyomi-en.nineanime-v14.5-release.apk",
+    "lang": "en",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "9anime",
+        "lang": "en",
+        "id": "98855593379717478",
+        "baseUrl": "https://9anime.ke"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: Yomi",
+    "pkg": "eu.kanade.tachiyomi.animeextension.en.yomi",
+    "apk": "aniyomi-en.yomi-v14.5-release.apk",
+    "lang": "en",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "Yomi",
+        "lang": "en",
+        "id": "4708448777004634840",
+        "baseUrl": "https://yomi.to"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: Drakor ID",
+    "pkg": "eu.kanade.tachiyomi.animeextension.id.drakor",
+    "apk": "aniyomi-id.drakor-v14.5-release.apk",
+    "lang": "id",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "Drakor ID",
+        "lang": "id",
+        "id": "6706089664442058643",
+        "baseUrl": "https://drakorid.to"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: BioskopKeren",
+    "pkg": "eu.kanade.tachiyomi.animeextension.id.kebioskop",
+    "apk": "aniyomi-id.kebioskop-v14.5-release.apk",
+    "lang": "id",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "BioskopKeren",
+        "lang": "id",
+        "id": "4184503808443333744",
+        "baseUrl": "https://bioskopkeren.top"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: Muvipro Film",
+    "pkg": "eu.kanade.tachiyomi.animeextension.id.muvipro",
+    "apk": "aniyomi-id.muvipro-v14.5-release.apk",
+    "lang": "id",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "Muvipro Film",
+        "lang": "id",
+        "id": "8499251464704615157",
+        "baseUrl": "https://filmlayarkaca21.xyz"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: NontonAnimeID",
+    "pkg": "eu.kanade.tachiyomi.animeextension.id.nontonanimeid",
+    "apk": "aniyomi-id.nontonanimeid-v14.5-release.apk",
+    "lang": "id",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "NontonAnimeID",
+        "lang": "id",
+        "id": "6908590296357770447",
+        "baseUrl": "https://nontonanime.id"
+      }
+    ]
+  },
+  {
+    "name": "Aniyomi: Rebahin LK21",
+    "pkg": "eu.kanade.tachiyomi.animeextension.id.rebahinlk21",
+    "apk": "aniyomi-id.rebahinlk21-v14.5-release.apk",
+    "lang": "id",
+    "code": 5,
+    "version": "14.5",
+    "nsfw": 0,
+    "torrent": 0,
+    "sources": [
+      {
+        "name": "Rebahin LK21",
+        "lang": "id",
+        "id": "2866235391663499075",
+        "baseUrl": "https://rebahinlk21.lol"
+      }
+    ]
+  }
+]
