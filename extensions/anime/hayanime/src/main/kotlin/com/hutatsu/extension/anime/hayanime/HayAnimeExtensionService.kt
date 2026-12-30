@@ -83,28 +83,31 @@ private class HayAnimeSource(private val client: OkHttpClient) : AnimeSource {
                 title = title,
                 url = url,
                 coverUrl = cover,
-                type = "anime",
             )
         }
     }
 
-    override fun getPopular(page: Int): PagedResult<MediaSummary> {
+    override suspend fun getPopular(page: Int): PagedResult<MediaSummary> {
         val items = parseAnimeLinks(fetchHtml("$BASE_URL/"))
-        return PagedResult(items = items, hasNextPage = false)
+        return PagedResult(items = items, page = page, hasNextPage = false)
     }
 
-    override fun search(query: String, page: Int): PagedResult<MediaSummary> {
+    override suspend fun search(
+        query: String,
+        page: Int,
+        filters: Map<String, String>,
+    ): PagedResult<MediaSummary> {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) return PagedResult(emptyList(), false)
+        if (q.isEmpty()) return PagedResult(items = emptyList(), page = page, hasNextPage = false)
         val enc = URLEncoder.encode(q, "UTF-8")
         val items = parseAnimeLinks(fetchHtml("$BASE_URL/daftar-anime?q=$enc"))
         val filtered = items.filter {
             it.title.lowercase().contains(q) || it.id.lowercase().contains(q)
         }
-        return PagedResult(items = filtered.ifEmpty { items }, hasNextPage = false)
+        return PagedResult(items = filtered.ifEmpty { items }, page = page, hasNextPage = false)
     }
 
-    override fun getDetails(url: String): MediaDetails {
+    override suspend fun getDetails(itemId: String, url: String): MediaDetails {
         val fullUrl = if (url.startsWith("http")) url else "$BASE_URL/${url.trimStart('/')}"
         val doc = Jsoup.parse(fetchHtml(fullUrl), BASE_URL)
         val title = doc.selectFirst("h1")?.text()?.trim().orEmpty()
@@ -114,18 +117,17 @@ private class HayAnimeSource(private val client: OkHttpClient) : AnimeSource {
         val desc = doc.selectFirst("meta[name=description]")?.attr("content")?.trim()?.ifBlank { null }
         return MediaDetails(
             sourceId = info.id,
-            id = fullUrl.removePrefix(BASE_URL).trim('/'),
+            id = itemId.ifBlank { fullUrl.removePrefix(BASE_URL).trim('/') },
             title = title,
             url = fullUrl,
             coverUrl = cover,
             description = desc,
             status = null,
             genres = emptyList(),
-            type = "anime",
         )
     }
 
-    override fun getEpisodes(url: String): List<EpisodeItem> {
+    override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> {
         val fullUrl = if (url.startsWith("http")) url else "$BASE_URL/${url.trimStart('/')}"
         val doc = Jsoup.parse(fetchHtml(fullUrl), BASE_URL)
         val seen = mutableSetOf<String>()
@@ -145,7 +147,8 @@ private class HayAnimeSource(private val client: OkHttpClient) : AnimeSource {
         }.sortedBy { it.number ?: Double.MAX_VALUE }
     }
 
-    override fun getVideoSources(episodeUrl: String): List<VideoSourceItem> = emptyList()
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> =
+        emptyList()
 
     private companion object {
         const val BASE_URL = "https://hayanime.com"
