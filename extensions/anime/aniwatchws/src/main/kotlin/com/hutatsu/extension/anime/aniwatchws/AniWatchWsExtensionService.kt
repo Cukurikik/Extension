@@ -119,9 +119,33 @@ private class AniWatchWsSource(private val client: OkHttpClient) : AnimeSource {
         )
     }
 
-    override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> = listOf(
-        EpisodeItem(id = "$itemId-ep-1", title = "Episode 1", url = url, number = 1.0),
-    )
+    override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> {
+        val fullUrl = if (url.startsWith("http")) url else "$BASE_URL/${url.trimStart('/')}"
+        val doc = Jsoup.parse(fetchHtml(fullUrl), BASE_URL)
+        val seen = mutableSetOf<String>()
+        val items = doc.select("a[data-episode-number], a[href*=?ep=]").mapNotNull { el ->
+            val epUrl = el.absUrl("href").substringBefore('#')
+            if (epUrl.isBlank() || !seen.add(epUrl)) return@mapNotNull null
+            val numAttr = el.attr("data-episode-number").trim().toDoubleOrNull()
+            val num = numAttr ?: Regex("ep=(\\d+)").find(epUrl)?.groupValues?.get(1)?.toDoubleOrNull()
+            val title = el.attr("title").trim()
+                .ifBlank { el.text().trim() }
+                .ifBlank { num?.let { "Episode ${it.toInt()}" } ?: "Episode" }
+            val epId = Regex("ep=(\\d+)").find(epUrl)?.groupValues?.get(1)
+                ?: "$itemId-ep-${num?.toInt() ?: seen.size}"
+            EpisodeItem(
+                id = epId,
+                title = title,
+                url = epUrl,
+                number = num,
+            )
+        }.sortedBy { it.number ?: Double.MAX_VALUE }
+        return if (items.isNotEmpty()) {
+            items
+        } else {
+            listOf(EpisodeItem(id = "$itemId-ep-1", title = "Episode 1", url = fullUrl, number = 1.0))
+        }
+    }
 
     override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> =
         emptyList()

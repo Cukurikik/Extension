@@ -79,8 +79,18 @@ private class KaaAlSource(private val client: OkHttpClient) : AnimeSource {
         return out
     }
 
-    override suspend fun getPopular(page: Int): PagedResult<MediaSummary> =
-        search("naruto", page, emptyMap())
+    override suspend fun getPopular(page: Int): PagedResult<MediaSummary> {
+        val req = Request.Builder()
+            .url("$BASE_URL/api/show/recent?type=sub&page=$page")
+            .header("User-Agent", USER_AGENT)
+            .header("Referer", "$BASE_URL/")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) error("KickAssAnime (al) HTTP ${resp.code}")
+            val items = parseSearchJson(resp.body?.string().orEmpty())
+            return PagedResult(items = items, page = page, hasNextPage = items.isNotEmpty())
+        }
+    }
 
     override suspend fun search(
         query: String,
