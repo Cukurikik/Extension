@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T10:00:31Z",
+  "generated_at": "2026-12-31T09:55:29Z",
   "sources": [
     {
       "id": "rebahinlk21",
@@ -10,7 +10,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 5,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://rebahinlk21.lol/wp-json/wp/v2/posts?per_page=5",
@@ -36,7 +36,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 15,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://filmlayarkaca21.xyz/",
@@ -94,7 +94,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 240,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://bioskopkeren.top/",
@@ -116,7 +116,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 450,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://drakorid.to/trending.html",
@@ -138,7 +138,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 12,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://nontonanime.id/trending",
@@ -160,7 +160,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 5,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "api_base": "https://api.tenrai.org/v1",
       "checks": [
         {
@@ -183,7 +183,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 24,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://9anime.ke/statuses/ongoing/?page=1",
@@ -205,7 +205,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 30,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "checks": [
         {
           "url": "https://aniwatchtv.ws/most-popular?page=1",

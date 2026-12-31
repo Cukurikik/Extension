@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-30T10:00:31Z",
+  "generated_at": "2026-12-31T09:55:29Z",
   "sources": {
     "rebahinlk21": {
       "primary": "https://rebahinlk21.lol",
@@ -10,7 +10,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 5,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "muvipro": {
       "primary": "https://filmlayarkaca21.xyz",
@@ -24,7 +24,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 15,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "kebioskop": {
       "primary": "https://bioskopkeren.top",
@@ -34,7 +34,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 240,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "drakor": {
       "primary": "https://drakorid.to",
@@ -44,7 +44,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 450,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "nontonanimeid": {
       "primary": "https://nontonanime.id",
@@ -54,7 +54,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 12,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "yomi": {
       "primary": "https://yomi.to",
@@ -64,7 +64,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 5,
-      "last_checked_at": "2026-12-30T10:00:31Z",
+      "last_checked_at": "2026-12-31T09:55:29Z",
       "api_base": "https://api.tenrai.org/v1"
     },
     "nineanime": {
@@ -75,7 +75,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 24,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     },
     "aniwatch": {
       "primary": "https://aniwatchtv.ws",
@@ -85,7 +85,7 @@
       "status": "ok",
       "http_code": 200,
       "card_count": 30,
-      "last_checked_at": "2026-12-30T10:00:31Z"
+      "last_checked_at": "2026-12-31T09:55:29Z"
     }
   }
 }
