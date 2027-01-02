@@ -106,7 +106,7 @@ private class RajaDonghuaSource(private val client: OkHttpClient) : AnimeSource 
         return PagedResult(items = items, page = page, hasNextPage = hasNext)
     }
 
-    override suspend fun search(query: String, page: Int): PagedResult<MediaSummary> {
+    override suspend fun search(query: String, page: Int, filters: Map<String, String>): PagedResult<MediaSummary> {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
         if (q.isBlank()) return PagedResult(items = emptyList(), page = page, hasNextPage = false)
         val url = if (page <= 1) "$BASE_URL/?s=$q" else "$BASE_URL/page/$page/?s=$q"
@@ -116,8 +116,8 @@ private class RajaDonghuaSource(private val client: OkHttpClient) : AnimeSource 
         return PagedResult(items = items, page = page, hasNextPage = hasNext)
     }
 
-    override suspend fun getDetails(itemId: String, url: String?): MediaDetails {
-        val target = url?.takeIf { it.startsWith("http") } ?: "$BASE_URL/${itemId.trim('/')}/"
+    override suspend fun getDetails(itemId: String, url: String): MediaDetails {
+        val target = url.takeIf { it.startsWith("http") } ?: "$BASE_URL/${itemId.trim('/')}/"
         val doc = Jsoup.parse(fetchHtml(target), BASE_URL)
         val title = doc.selectFirst("h1.entry-title, h1")?.text()?.trim().orEmpty()
         val cover = doc.selectFirst("div.thumb img")?.let {
@@ -137,8 +137,8 @@ private class RajaDonghuaSource(private val client: OkHttpClient) : AnimeSource 
         )
     }
 
-    override suspend fun getEpisodes(itemId: String, url: String?): List<EpisodeItem> {
-        val target = url?.takeIf { it.startsWith("http") } ?: "$BASE_URL/${itemId.trim('/')}/"
+    override suspend fun getEpisodes(itemId: String, url: String): List<EpisodeItem> {
+        val target = url.takeIf { it.startsWith("http") } ?: "$BASE_URL/${itemId.trim('/')}/"
         val doc = Jsoup.parse(fetchHtml(target), BASE_URL)
         val out = mutableListOf<EpisodeItem>()
         val seen = HashSet<String>()
@@ -163,7 +163,7 @@ private class RajaDonghuaSource(private val client: OkHttpClient) : AnimeSource 
         return out.sortedBy { it.number ?: Double.MAX_VALUE }
     }
 
-    override suspend fun getVideoSources(episodeId: String, url: String?): List<VideoSourceItem> {
+    override suspend fun getVideoSources(episodeId: String, url: String): List<VideoSourceItem> {
         return emptyList()
     }
 
